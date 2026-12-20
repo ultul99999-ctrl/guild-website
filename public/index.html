@@ -179,15 +179,16 @@ function nav(){
   if(feat('drops'))items+=item('drops','🎁','掉寶追蹤');
   items+=item('bosses','👹','首領追蹤');
   h+=sec('items',items);
+  // 審核管理、公會管理：只有該血盟最高管理員看得到，幹部和成員不顯示
   if(isAdmin())h+=sec('review',item('review','✅','人員審核','sec-people')+item('review','🧾','領取審核','sec-req')+item('review','📥','入帳審核','sec-req'));
-  if(isCadre())h+=sec('manage',
-    (isAdmin()?item('members','🔐','權限管理'):'')
-    +(isAdmin()&&feat('fund')?item('manage','🏦','基金分配','sec-fund'):'')
-    +(isAdmin()?item('home','🛠️','公會設置','sec-guild'):'')
+  if(isAdmin())h+=sec('manage',
+    item('members','🔐','權限管理')
+    +(feat('fund')?item('manage','🏦','基金分配','sec-fund'):'')
+    +item('home','🛠️','公會設置','sec-guild')
     +item('members','👥','成員管理')
     +item('ledger','👛','成員帳戶')
     +item('history','📜','操作日誌')
-    +(isAdmin()?item('manage','🎛️','功能權限','sec-feat'):'')
+    +item('manage','🎛️','功能權限','sec-feat')
     +item('manage','📅','出席記錄','sec-att'));
   h+='<div class="navsec">帳號</div>'+item('logout','🚪','登出');
  }else{
@@ -345,6 +346,7 @@ function account(){
 }
 
 function members(){
+ if(S.me&&!isAdmin()){$('#app').innerHTML='<div class="card">成員管理只有最高管理員可以看。</div>';return;}
  let h='<h2>成員名單</h2><div class="card"><table><tr><th>遊戲名稱</th><th>職位</th>'+(S.me?'<th>天幣</th><th>元寶</th>':'')+(isAdmin()?'<th>權限／狀態</th><th>管理</th>':'')+'</tr>'+
  S.members.map(m=>`<tr><td>${esc(m.gameName)}${isAdmin()&&m.username?'<br><span class="muted">帳號 '+esc(m.username)+'</span>':''}</td><td>${roleName(m.role)}${m.status!=='approved'?'（'+statusName(m.status)+'）':''}</td>
  ${S.me?`<td>${m.balance?m.balance['天幣']:''}</td><td>${m.balance?m.balance['元寶']:''}</td>`:''}
@@ -358,7 +360,7 @@ function members(){
 }
 
 function ledger(){
- if(!S.me){$('#app').innerHTML='<div class="card">登入後才能看帳務。</div>';return;}
+ if(!isAdmin()){$('#app').innerHTML='<div class="card">成員帳戶只有最高管理員可以看。</div>';return;}
  let h=`<h2>帳務</h2><div class="card">公會金庫：天幣 ${S.vault['天幣']}｜元寶 ${S.vault['元寶']}</div>`;
  if(isAdmin())h+=`<div class="card"><h3>手動記帳（會長）</h3>
  <select id="l_member"><option value="vault">公會金庫</option>${approvedMembers().map(m=>`<option value="${m.id}">${esc(m.gameName)}</option>`).join('')}</select>
@@ -372,7 +374,7 @@ function ledger(){
 }
 
 function review(){
- if(!isAdmin()){$('#app').innerHTML='<div class="card">只有會長可以審核。</div>';return;}
+ if(!isAdmin()){$('#app').innerHTML='<div class="card">審核管理只有最高管理員可以看。</div>';return;}
  const pend=S.members.filter(m=>m.status==='pending');
  const req=S.requests.filter(r=>r.status==='pending');
  const done=S.requests.filter(r=>r.status!=='pending');
@@ -388,11 +390,11 @@ function review(){
 }
 
 function manage(){
- if(!isCadre()){$('#app').innerHTML='<div class="card">只有幹部和會長可以進公會管理。</div>';return;}
+ if(!isAdmin()){$('#app').innerHTML='<div class="card">公會管理只有最高管理員可以看。</div>';return;}
  let h='<h2>公會管理</h2>';
  if(feat('attendance')){
    const today=new Date().toISOString().slice(0,10);
-   h+=`<div class="card" id="sec-att"><h3>出席率記錄（幹部／會長）</h3><input id="at_date" type="date" value="${today}">
+   h+=`<div class="card" id="sec-att"><h3>出席率記錄（最高管理員）</h3><input id="at_date" type="date" value="${today}">
    ${approvedMembers().map(m=>`<p><label><input type="checkbox" class="at_chk" value="${m.id}" checked> ${esc(m.gameName)} 出席</label></p>`).join('')}
    <button onclick="act(()=>api('/api/attendance/record',{date:$('#at_date').value,records:[...document.querySelectorAll('.at_chk')].map(c=>({userId:c.value,present:c.checked}))}))">儲存出席</button>`;
    const byUser={};S.attendance.forEach(a=>{(byUser[a.userName]=byUser[a.userName]||[]).push(a);});
