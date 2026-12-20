@@ -167,7 +167,7 @@ function nav(){
  const head=(key,n)=>`<button class="navhead ${navOpen[key]?'':'closed'}" onclick="navOpen.${key}=!navOpen.${key};nav()"><span>${n}</span><span class="arrow">▾</span></button>`;
  const sec=(key,inner)=>head(key,{personal:'個人功能',items:'競標／物品',review:'審核管理',manage:'公會管理'}[key])+(navOpen[key]?`<div class="navitems">${inner}</div>`:'');
  let h=`<button class="drawerclose" onclick="closePanels()" aria-label="關閉選單">✕</button><div class="brandwrap"><div class="badge">${flameIcon('nav')}</div><div><div class="guildlab">公會</div><div class="brand">${esc(S.guild.name)}</div></div></div><div class="brandsub">${esc(S.guild.game)}｜會長：${esc(S.guild.leader)}</div>`;
- h+=item('home','🏛️','公會大廳')+item('auction','🎯','競標大廳');
+ h+=item('home','🏛️','公會大廳');
  if(S.me){
   let personal='';
   if(feat('transfer'))personal+=item('transfer','💸','轉帳');
@@ -205,7 +205,7 @@ function nav(){
   +`<span class="capsule"><span>🏰</span><span class="who">公會金庫</span> 💎元寶 <b>${S.vault['元寶']}</b><span class="dot">・</span>🪙天幣 <b>${S.vault['天幣']}</b></span>`;
 }
 function goSec(k,id){tab=k;closePanels();render();const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
-function go(k){if(k==='logout'){closePanels();act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;closePanels();render();}
+function go(k){if(k==='auction')k='home';if(k==='logout'){closePanels();act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;closePanels();render();}
 function render(){nav();if(!S.me){login();return;}({home,auction,market,account,members,ledger,review,manage,history,login,transfer:transferPage,withdraw:()=>requestPage('withdraw'),deposit:()=>requestPage('deposit'),trend:trendPage,settings:settingsPage,attendance:attendancePage,pricing:pricingPage,drops:dropsPage,bosses:bossesPage}[tab]||home)();}
 const curOptions=sel=>['天幣','元寶'].map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
 const approvedMembers=()=>S.members.filter(m=>m.status==='approved');
@@ -221,14 +221,14 @@ function home(){
  :`<h3 style="margin-top:14px">📢 公會公告</h3><p class="muted">歡迎加入！會長可在下方發布公告。</p>`}
  <p class="muted">成員 ${approvedMembers().length} 人｜競拍中 ${open.length} 件｜待結算 ${S.auctions.filter(a=>a.status==='pending_settle').length} 件｜待繳交 ${S.auctions.filter(a=>a.delivery==='pending').length} 件｜庫存掉寶 ${S.drops.filter(d=>d.status==='inventory').length} 件</p></div>`;
  h+=`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="sectitle" style="flex:1">寶物分紅參與 <span class="muted">（共 ${S.auctions.filter(a=>a.status!=='closed').length} 件）</span></div>
- ${S.me?`${canDo('createAuction')?`<button class="alt" onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button>`:`<button class="alt" onclick="go('auction')">去競標</button>`}<button class="alt" onclick="openItems()">道具</button><button class="alt" onclick="openBosses()">首領</button>`
+ ${S.me?`${canDo('createAuction')?`<button class="alt" onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button>`:''}<button class="alt" onclick="openItems()">道具</button><button class="alt" onclick="openBosses()">首領</button>`
  :`<button class="alt" onclick="go('login')">登入後競標</button>`}</div>`;
- h+=`<div class="subnav">${[['open','🎯 競拍中'],['pending_settle','🏆 待結算'],['delivery','📦 待繳交'],['inventory','🎒 目前庫存']].map(([k,n])=>`<button class="${auctionFilter===k?'on':''}" onclick="auctionFilter='${k}';render()">${n}</button>`).join('')}</div>`;
+ h+=`<div class="subnav">${[['open','🎯 競拍中'],['pending_settle','🏆 待結算'],['delivery','📦 待繳交'],['inventory','🎒 目前庫存'],['closed','🏁 已結標']].map(([k,n])=>`<button class="${auctionFilter===k?'on':''}" onclick="auctionFilter='${k}';render()">${n}</button>`).join('')}</div>`;
  const homeList=S.auctions.filter(a=>auctionFilter==='delivery'?a.delivery==='pending':a.status===auctionFilter);
- const homeTitle={open:'正在競拍',pending_settle:'待結算',delivery:'待繳交',inventory:'目前庫存'}[auctionFilter]||'正在競拍';
+ const homeTitle={open:'正在競拍',pending_settle:'待結算',delivery:'待繳交',inventory:'目前庫存',closed:'已結標'}[auctionFilter]||'正在競拍';
  h+=`<div class="sectitle">${homeTitle} <span class="muted">共 ${homeList.length} 件</span></div>`;
  h+=homeList.length?homeList.map(auctionCard).join(''):'<div class="empty">這個分類目前沒有物品</div>';
- if(auctionFilter==='inventory'){const inv=S.drops.filter(d=>d.status==='inventory');if(inv.length)h+=inv.map(d=>`<div class="card"><b>${esc(d.item)}</b> <span class="tag">掉寶庫存</span><div class="muted">${esc(d.location||'')}｜${esc(d.foundByName||'')}｜${dt(d.at)}${d.note?'｜'+esc(d.note):''}</div></div>`).join('');}
+ if(auctionFilter==='inventory'){const inv=S.drops.filter(d=>d.status==='inventory');if(inv.length)h+=inv.map(d=>`<div class="card"><b>${esc(d.item)}</b> <span class="tag">掉寶庫存</span><div class="muted">${esc(d.location||'')}｜${esc(d.foundByName||'')}｜${dt(d.at)}${d.note?'｜'+esc(d.note):''}</div>${canDo('manageDrops')?`<button class="danger small" onclick="if(confirm('確定刪除庫存「${esc(d.item)}」？刪了不能復原。'))act(()=>api('/api/drop/delete',{id:'${d.id}'}))">刪除</button>`:''}</div>`).join('');}
  $('#app').innerHTML=h;
 }
 
@@ -480,7 +480,7 @@ const guildOptions=()=> (S.guilds||[])
 function curGuild(){const list=S.guilds||[];return list.find(g=>g.id===selGuild)||list[0]||null;}
 const INFO={
  usage:['+1 流程／競標流程','<p style="text-align:center;color:#a99f83">從打王噴寶到分紅，照這個流程走就對了。</p><div class="flow"><div class="flowstep"><div class="ic">⚔️</div><div class="no">第 1 步</div><div class="tx">集體打 BOSS</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎁</div><div class="no">第 2 步</div><div class="tx">噴寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">📋</div><div class="no">第 3 步</div><div class="tx">獲得寶物的人開單，物品繳交至會計或倉庫身上</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">➕</div><div class="no">第 4 步</div><div class="tx">參與打王的去點選「+1」</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🧾</div><div class="no">第 5 步</div><div class="tx">結單</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎯</div><div class="no">第 6 步</div><div class="tx">進入競標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏆</div><div class="no">第 7 步</div><div class="tx">玩家標到物品</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">💰</div><div class="no">第 8 步</div><div class="tx">倉庫與得標玩家索取帳款並給寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏁</div><div class="no">第 9 步</div><div class="tx">此單結標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🪙</div><div class="no">第 10 步</div><div class="tx">系統分配公積金與分紅</div></div></div>'],
- features:['功能說明','<p>競標大廳：開單、快速開單、道具與首領管理、競標／固定金額、待結算與待繳交追蹤。</p><p>個人功能：轉帳、申請領取分紅、申請入帳、個人掛賣、個人帳戶、道具走勢、出席率。</p><p>管理功能：人員／領取／入帳審核、成員與權限管理、基金分配、物品定價、掉寶與首領追蹤、操作日誌。</p>'],
+ features:['功能說明','<p>公會大廳競標：開單、快速開單、道具與首領管理、競標／固定金額、待結算與待繳交追蹤。</p><p>個人功能：轉帳、申請領取分紅、申請入帳、個人掛賣、個人帳戶、道具走勢、出席率。</p><p>管理功能：人員／領取／入帳審核、成員與權限管理、基金分配、物品定價、掉寶與首領追蹤、操作日誌。</p>'],
  contact:['聯絡我們','<p>使用上有問題，請先找自己血盟的會長協助。</p><p>忘記密碼也請找會長在「成員管理」幫你重設。</p>'],
  pricing:['收費方式','<p>目前免費使用，正式收費時會提前公告。</p><p>建立血盟後使用期限先設定 7 天，到期前請聯絡坎離延長。到期未延長的血盟會自動停用、無法登入，但資料會保留；延長啟用後馬上恢復。到期前 3 天，血盟大廳會跳提醒。</p>'],
  terms:['服務條款','<p>本系統提供公會帳務記錄與分寶管理，帳號請妥善保管，不要與他人共用密碼。</p><p>使用者填寫的帳務資料由各血盟自行負責確認；請勿輸入與公會帳務無關的敏感個人資料。</p><p>若有濫用、冒用他人帳號或干擾系統運作的行為，管理者可停用相關帳號。</p>'],
