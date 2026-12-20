@@ -16,7 +16,7 @@
 <style>
 *{box-sizing:border-box}body{font-family:"Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(1200px 600px at 80% -10%,#2a2110 0,#0a0a0c 55%);background-color:#0a0a0c;color:#f2ead8;margin:0}
 .layout{display:flex;min-height:100vh}
-aside{width:244px;flex:0 0 244px;background:linear-gradient(180deg,#141318,#0e0e11);border-right:1px solid #2c2618;padding:20px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+aside{width:244px;flex:0 0 244px;background:linear-gradient(180deg,#141318,#0e0e11);border-right:1px solid #2c2618;padding:20px 14px;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 .brand{font-size:22px;font-weight:800;background:linear-gradient(90deg,#ffe9a8,#e8b93c);-webkit-background-clip:text;background-clip:text;color:transparent}.brandsub{color:#a99f83;font-size:13px;margin:5px 0 16px}
 .navsec{color:#8a7f5c;font-size:12px;letter-spacing:3px;margin:18px 8px 7px}
 aside button{display:block;width:100%;text-align:left;background:transparent;color:#e8e0c8;padding:10px 12px;border-radius:10px;border:1px solid transparent}
@@ -94,8 +94,10 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 .goldtag{display:inline-block;background:linear-gradient(180deg,#ffd75e,#eda91c);color:#161200;font-weight:800;border-radius:8px;padding:3px 12px;font-size:13px}
 .sectitle{font-size:20px;font-weight:800;border-left:4px solid #e8b93c;padding-left:10px;margin:26px 0 6px}
 .empty{border:1.5px dashed #4a3d1c;border-radius:14px;padding:34px;text-align:center;color:#a99f83;margin:14px 0}
-#bell{position:fixed;right:22px;bottom:22px;width:60px;height:60px;border-radius:50%;font-size:26px;z-index:30;padding:0}
-#bellPanel{position:fixed;right:22px;bottom:94px;width:min(360px,90vw);max-height:60vh;overflow:auto;z-index:30;display:none}
+#bell{position:fixed;right:22px;bottom:22px;width:60px;height:60px;border-radius:50%;font-size:26px;z-index:36;padding:0}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:19;display:none}#scrim.open{display:block}
+.drawerclose{display:none!important}
+#bellPanel{position:fixed;right:22px;bottom:94px;width:min(360px,90vw);max-height:60vh;max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;z-index:35;display:none}
 #bellPanel.open{display:block}
 .overlay{position:fixed;inset:0;background:#000a;z-index:50;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
 .overlay.open{display:flex}
@@ -130,10 +132,10 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 .curcard.sel{border:2px solid #e8b93c;background:#241d0e;color:#fff;box-shadow:0 0 18px #e8b93c44}
 .cardfoot{display:flex;justify-content:space-between;color:#a99f83;font-size:13px;margin-top:12px}
 @media(max-width:900px){.authlayout{flex-direction:column;gap:30px}.authbrand{flex:none;text-align:center;flex-direction:column;gap:8px}.authbrand .flamebig{width:96px;height:96px;flex-basis:96px}.authbrand h1{font-size:42px}.authbrand p{font-size:16px;margin-top:8px}body.authless main{padding:36px 16px 20px}}
-@media(max-width:820px){aside{position:fixed;left:0;top:0;z-index:20;transform:translateX(-100%);transition:.2s}aside.open{transform:none;box-shadow:0 0 40px #000}#menuBtn{display:block}main{padding:14px 12px 90px}.capsule{font-size:13px;padding:7px 12px}}
+@media(max-width:820px){aside{position:fixed;left:0;top:0;z-index:25;width:min(82vw,300px);flex:none;transform:translateX(-105%);transition:transform .2s;padding-bottom:40px}aside.open{transform:none;box-shadow:0 0 40px #000}#menuBtn{display:block}main{padding:14px 12px 90px}.capsule{font-size:13px;padding:7px 12px}.drawerclose{display:block!important;width:auto!important;float:right;font-size:20px!important;padding:2px 10px!important}}
 </style></head><body>
-<div class="layout"><aside id="sidebar"></aside><div class="content">
-<div class="topbar"><button id="menuBtn" class="alt small" onclick="document.querySelector('#sidebar').classList.toggle('open')">☰</button><span class="spacer"></span><span id="topinfo"></span></div>
+<div id="scrim" onclick="closePanels()"></div><div class="layout"><aside id="sidebar"></aside><div class="content">
+<div class="topbar"><button id="menuBtn" class="alt small" onclick="toggleMenu()">☰</button><span class="spacer"></span><span id="topinfo"></span></div>
 <main id="app">載入中…</main></div></div>
 <div id="modalOverlay" class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
 <button id="bell" title="通知" onclick="toggleBell()">🔔</button><div id="bellPanel" class="card"></div>
@@ -164,7 +166,7 @@ function nav(){
  const item=(k,ic,n,sec)=>`<button class="${tab===k&&!sec?'on':''}" onclick="${sec?`goSec('${k}','${sec}')`:`go('${k}')`}"><span class="ic">${ic}</span>${n}</button>`;
  const head=(key,n)=>`<button class="navhead ${navOpen[key]?'':'closed'}" onclick="navOpen.${key}=!navOpen.${key};nav()"><span>${n}</span><span class="arrow">▾</span></button>`;
  const sec=(key,inner)=>head(key,{personal:'個人功能',items:'競標／物品',review:'審核管理',manage:'公會管理'}[key])+(navOpen[key]?`<div class="navitems">${inner}</div>`:'');
- let h=`<div class="brandwrap"><div class="badge">${flameIcon('nav')}</div><div><div class="guildlab">公會</div><div class="brand">${esc(S.guild.name)}</div></div></div><div class="brandsub">${esc(S.guild.game)}｜會長：${esc(S.guild.leader)}</div>`;
+ let h=`<button class="drawerclose" onclick="closePanels()" aria-label="關閉選單">✕</button><div class="brandwrap"><div class="badge">${flameIcon('nav')}</div><div><div class="guildlab">公會</div><div class="brand">${esc(S.guild.name)}</div></div></div><div class="brandsub">${esc(S.guild.game)}｜會長：${esc(S.guild.leader)}</div>`;
  h+=item('home','🏛️','公會大廳')+item('auction','🎯','競標大廳');
  if(S.me){
   let personal='';
@@ -202,8 +204,8 @@ function nav(){
  $('#topinfo').innerHTML=(S.me?`<span class="capsule"><span>👤</span><span class="who">我的帳戶</span> 🪙天幣 <b>${S.me.balance['天幣']}</b><span class="dot">・</span>💎元寶 <b>${S.me.balance['元寶']}</b></span> `:`<span class="capsule"><span>👤</span><span class="who">尚未登入</span></span> `)
   +`<span class="capsule"><span>🏰</span><span class="who">公會金庫</span> 💎元寶 <b>${S.vault['元寶']}</b><span class="dot">・</span>🪙天幣 <b>${S.vault['天幣']}</b></span>`;
 }
-function goSec(k,id){tab=k;document.querySelector('#sidebar').classList.remove('open');render();const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
-function go(k){if(k==='logout'){act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;document.querySelector('#sidebar').classList.remove('open');render();}
+function goSec(k,id){tab=k;closePanels();render();const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
+function go(k){if(k==='logout'){closePanels();act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;closePanels();render();}
 function render(){nav();if(!S.me){login();return;}({home,auction,market,account,members,ledger,review,manage,history,login,transfer:transferPage,withdraw:()=>requestPage('withdraw'),deposit:()=>requestPage('deposit'),trend:trendPage,settings:settingsPage,attendance:attendancePage,pricing:pricingPage,drops:dropsPage,bosses:bossesPage}[tab]||home)();}
 const curOptions=sel=>['天幣','元寶'].map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
 const approvedMembers=()=>S.members.filter(m=>m.status==='approved');
@@ -777,12 +779,28 @@ async function submitBid(){
  try{await api('/api/bid',{auctionId:B.id,currency:B.currency,amount});closeModal();await load();alert(a.mode==='fixed'?'買下成功，已結算分紅':'出價成功');}
  catch(e){alert(e.message);}
 }
+function closePanels(){
+ const sb=$('#sidebar'),bp=$('#bellPanel'),sc=$('#scrim');
+ if(sb)sb.classList.remove('open');if(bp)bp.classList.remove('open');if(sc)sc.classList.remove('open');
+ document.body.style.overflow='';
+}
+function openPanel(which){
+ const sb=$('#sidebar'),bp=$('#bellPanel'),sc=$('#scrim');
+ if(sb)sb.classList.toggle('open',which==='menu');
+ if(bp&&which==='menu')bp.classList.remove('open');
+ if(sc)sc.classList.add('open');
+ document.body.style.overflow='hidden'; // 選單打開時鎖住後面頁面，滑動只滑選單本身，不會縮回去
+}
+function toggleMenu(){
+ if($('#sidebar').classList.contains('open'))closePanels();else openPanel('menu');
+}
 function toggleBell(){
- const p=$('#bellPanel');p.classList.toggle('open');
- if(!p.classList.contains('open'))return;
+ const p=$('#bellPanel');
+ if(p.classList.contains('open')){closePanels();return;}
+ p.classList.add('open');openPanel('bell');
  const ann=S.announcements.map(a=>`<p>📢 <b>${esc(a.title)}</b><br>${esc(a.body)}<br><span class="muted">${dt(a.at)}</span></p>`).join('');
  const hist=S.me?S.history.slice(0,8).map(x=>`<p>${esc(x.text)}<br><span class="muted">${dt(x.at)}</span></p>`).join(''):'';
- p.innerHTML='<h3>🔔 通知中心</h3>'+(ann||'')+(hist||'')+((ann||hist)?'':'<p class="muted">目前沒有通知</p>');
+ p.innerHTML='<button class="xbtn" onclick="closePanels()">✕</button><h3>🔔 通知中心</h3>'+(ann||'')+(hist||'')+((ann||hist)?'':'<p class="muted">目前沒有通知</p>');
 }
 load();
 </script></body></html>
