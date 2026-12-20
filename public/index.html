@@ -140,7 +140,7 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 <div id="modalOverlay" class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
 <button id="bell" title="通知" onclick="toggleBell()">🔔</button><div id="bellPanel" class="card"></div>
 <script>
-let S=null,tab='home',auctionFilter='open',trCur='天幣',navOpen={personal:true,items:true,review:true,manage:true};
+let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',navOpen={personal:true,items:true,review:true,manage:true};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const flameIcon=(id,cls)=>`<svg class="flamesvg ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fg${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d92c00"/><stop offset=".55" stop-color="#ff6a00"/><stop offset="1" stop-color="#ffc21c"/></linearGradient><linearGradient id="fi${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffe98a"/></linearGradient></defs><path fill="url(#fg${id})" d="M53 3c3 15 10 22 18 30 8 8 12 16 12 26 0 21-15 36-33 36S17 80 17 59c0-11 5-19 12-27 2 7 5 11 10 14C36 31 42 15 53 3z"/><path fill="url(#fi${id})" d="M50 42c4 8 13 13 13 23 0 9-6 15-13 15s-13-6-13-15c0-8 6-14 13-23z"/></svg>`;
@@ -185,7 +185,7 @@ function nav(){
   items+=item('bosses','👹','首領追蹤');
   h+=sec('items',items);
   // 審核管理、血盟管理：最高管理員在功能權限設定誰看得到（預設只有最高管理員）
-  if(canSee('review'))h+=sec('review',item('review','✅','人員審核','sec-people')+item('review','🧾','領取審核','sec-req')+item('review','📥','入帳審核','sec-req'));
+  if(canSee('review'))h+=sec('review',item('review','✅','人員審核','sec-people')+item('review','🧾','領取審核','sec-req')+item('review','📥','入帳審核','sec-req'));else if(S.requests.some(r=>r.status==='pending'&&r.reviewerId===S.me.id))h+=sec('review',item('review','🧾','領取審核','sec-req'));
   const manageItems=
     (canSee('permissions')?item('members','🔐','權限管理'):'')
     +(canSee('fund')&&feat('fund')?item('manage','🏦','基金分配','sec-fund'):'')
@@ -301,18 +301,47 @@ function auction(){
 }
 
 function market(){
- let h='<h2>個人掛賣區</h2><p class="muted">把你的物品掛上來賣，其他成員登入後可以直接買，金額自動轉到你的帳戶。</p>';
- if(S.me)h+=`<div class="card"><h3>我要掛賣</h3><input id="mk_item" placeholder="物品名稱">
- <div class="row"><select id="mk_cur">${curOptions()}</select><input id="mk_price" type="number" placeholder="售價"></div>
+ const open=S.listings.filter(l=>l.status==='open');
+ const mine=S.me?S.listings.filter(l=>l.sellerId===S.me.id&&['open','pending'].includes(l.status)):[];
+ const waitMe=S.me?S.listings.filter(l=>l.status==='pending'&&l.sellerId===S.me.id):[];
+ const buying=S.me?S.listings.filter(l=>(l.status==='pending'&&l.buyerId===S.me.id)||(l.status==='open'&&(l.bids||[]).some(b=>b.userId===S.me.id))):[];
+ const stat=(n,v,color)=>`<div style="flex:1;min-width:140px;background:#10131d;border:1px solid #232840;border-radius:12px;padding:14px 16px"><div style="color:#8b93a7;font-size:13px">${n}</div><div style="font-size:24px;font-weight:900;color:${color||'#f5c451'}">${v}</div></div>`;
+ let h=`<div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1"><div style="font-size:28px;font-weight:900;color:#f5c451">💰 個人掛賣區</div><p style="color:#8b93a7;margin:4px 0 0">血盟內成員間的私人交易市場</p></div>
+ ${S.me?`<button class="goldbtn" style="padding:12px 20px;border-radius:10px" onclick="mkForm=!mkForm;render()">＋ 開新掛單</button>`:''}</div>
+ <div style="display:flex;gap:12px;flex-wrap:wrap;margin:18px 0">${stat('市場掛單',open.length)}${stat('我在賣',mine.length)}${stat('待我確認',waitMe.length,'#ff6b6b')}${stat('我在買',buying.length,'#7aa2ff')}</div>`;
+ if(S.me&&mkForm)h+=`<div class="card"><h3>開新掛單</h3>
+ <div style="display:flex;gap:10px;margin-bottom:12px">${[['fixed','💰 固定價'],['bid','🎯 競標']].map(([k,n])=>`<button onclick="mkMode='${k}';render()" style="flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;${mkMode===k?'background:#f5c451;color:#1a1405;border:1px solid #f5c451':'background:#0c0f18;color:#cfd6e4;border:1px solid #2a2f42'}">${n}</button>`).join('')}</div>
+ <input id="mk_item" placeholder="物品名稱" list="mk_items"><datalist id="mk_items">${S.items.map(i=>`<option value="${esc(i.name)}">`).join('')}</datalist>
+ <div class="row"><select id="mk_cur">${curOptions()}</select><input id="mk_price" type="number" min="1" placeholder="${mkMode==='bid'?'起標價':'售價'}"></div>
  <input id="mk_note" placeholder="備註（可留空）">
- <button onclick="act(()=>api('/api/listing/save',{item:$('#mk_item').value,currency:$('#mk_cur').value,price:$('#mk_price').value,note:$('#mk_note').value}))">上架掛賣</button></div>`;
- const open=S.listings.filter(l=>l.status==='open'), sold=S.listings.filter(l=>l.status==='sold');
- h+='<h3>販售中</h3>'+(open.length?open.map(l=>`<div class="card"><b>${esc(l.item)}</b> <span class="tag">賣家：${esc(l.sellerName)}</span>
- <p class="price">${l.price} ${l.currency}</p><div class="muted">${dt(l.createdAt)}${l.note?'｜'+esc(l.note):''}</div>
- ${S.me&&S.me.id!==l.sellerId?`<button onclick="if(confirm('確定用 ${l.price} ${l.currency} 買下「${esc(l.item)}」？'))act(()=>api('/api/listing/buy',{id:'${l.id}'}))">購買</button>`:''}
- ${S.me&&(S.me.id===l.sellerId||isAdmin())?`<button class="danger small" onclick="act(()=>api('/api/listing/save',{id:'${l.id}'}))">下架</button>`:''}
- ${!S.me?'<p class="muted">登入後才能購買</p>':''}</div>`).join(''):'<div class="card">目前沒有掛賣物品</div>');
- if(sold.length)h+='<h3>已售出</h3><div class="card">'+sold.map(l=>`<p>${esc(l.item)}：${esc(l.sellerName)} 賣給 ${esc(l.buyerName||'')}，${l.price} ${l.currency} <span class="muted">${dt(l.soldAt)}</span></p>`).join('')+'</div>';
+ <button class="goldbtn" style="width:100%;padding:14px;border-radius:10px" onclick="act(async()=>{await api('/api/listing/save',{item:$('#mk_item').value,currency:$('#mk_cur').value,price:$('#mk_price').value,mode:mkMode,note:$('#mk_note').value});mkForm=false;})">上架掛賣</button></div>`;
+ h+=`<div style="display:flex;gap:6px;background:#10131d;border:1px solid #232840;border-radius:12px;padding:6px;margin-bottom:14px">${[['market','🏪 市場'],['mine','🧾 我的交易'],['items','📦 道具庫']].map(([k,n])=>`<button onclick="mkTab='${k}';render()" style="flex:1;padding:12px;border-radius:9px;font-weight:800;cursor:pointer;border:none;${mkTab===k?'background:linear-gradient(180deg,#ffd97a,#f5b93f);color:#1a1405':'background:transparent;color:#8b93a7'}">${n}</button>`).join('')}</div>`;
+ const card=l=>{
+  const mode=l.mode||'fixed';
+  const highest=(l.bids||[]).reduce((m,b)=>Math.max(m,b.amount),0);
+  let actBtn='';
+  if(l.status==='pending'&&S.me&&l.sellerId===S.me.id)actBtn=`<p style="color:#ff6b6b;font-weight:800">⏳ 待我確認：${esc(l.buyerName||'')} 已付款凍結 ${fmtN(l.dealPrice||l.price)} ${l.currency}，交付道具後按確認</p><button class="goldbtn" onclick="if(confirm('確定已交付「${esc(l.item)}」？確認後 ${fmtN(l.dealPrice||l.price)} ${l.currency} 撥給你'))act(()=>api('/api/listing/confirm',{id:'${l.id}',approve:true}))">確認交付完成</button> <button class="danger small" onclick="if(confirm('取消這筆交易？金額會退回買家'))act(()=>api('/api/listing/confirm',{id:'${l.id}',approve:false}))">取消交易</button>`;
+  else if(l.status==='pending'&&S.me&&l.buyerId===S.me.id)actBtn=`<p style="color:#7aa2ff;font-weight:800">⏳ 已付款凍結 ${fmtN(l.dealPrice||l.price)} ${l.currency}，等賣家確認交付</p>`;
+  else if(l.status==='open'&&S.me&&l.sellerId!==S.me.id&&mode==='fixed')actBtn=`<button class="goldbtn" onclick="if(confirm('確定用 ${fmtN(l.price)} ${l.currency} 買下「${esc(l.item)}」？金額會先凍結，賣家確認交付後完成'))act(async()=>{const d=await api('/api/listing/buy',{id:'${l.id}'});alert(d.message);})">購買</button>`;
+  else if(l.status==='open'&&S.me&&l.sellerId!==S.me.id&&mode==='bid')actBtn=`<div class="row" style="max-width:420px"><input id="mkbid_${l.id}" type="number" min="1" placeholder="出價（${l.currency}）"><button class="goldbtn" onclick="act(async()=>{const d=await api('/api/listing/bid',{id:'${l.id}',amount:$('#mkbid_${l.id}').value});alert(d.message);})">出價</button></div>`;
+  const bidsHtml=mode==='bid'&&(l.bids||[]).length?`<div style="margin-top:8px">${[...l.bids].sort((a,b)=>b.amount-a.amount).map(b=>`<p style="margin:4px 0">${esc(b.name)} 出價 <b style="color:#f5c451">${fmtN(b.amount)} ${l.currency}</b> <span class="muted">${dt(b.at)}</span>${l.status==='open'&&S.me&&l.sellerId===S.me.id?` <button class="small" onclick="if(confirm('接受 ${esc(b.name)} 的出價 ${fmtN(b.amount)} ${l.currency}？金額會凍結，交付後你再按確認'))act(async()=>{const d=await api('/api/listing/accept',{id:'${l.id}',userId:'${b.userId}'});alert(d.message);})">接受出價</button>`:''}</p>`).join('')}</div>`:'';
+  return `<div class="card mkcard" data-mode="${mode}" data-search="${esc((l.item+' '+l.sellerName).toLowerCase())}"><b style="font-size:18px">${esc(l.item)}</b> <span class="tag">${mode==='bid'?'🎯 競標':'💰 固定價'}</span> <span class="tag">賣家：${esc(l.sellerName)}</span>${l.status==='pending'?'<span class="tag">待確認</span>':''}
+  <p class="price">${mode==='bid'?(highest?`目前最高 ${fmtN(highest)} ${l.currency}（起標 ${fmtN(l.price)}）`:`起標價 ${fmtN(l.price)} ${l.currency}`):`${fmtN(l.price)} ${l.currency}`}</p>
+  <div class="muted">${dt(l.createdAt)}${l.note?'｜'+esc(l.note):''}</div>${bidsHtml}${actBtn}
+  ${l.status==='open'&&S.me&&(l.sellerId===S.me.id||isAdmin())?`<button class="danger small" onclick="if(confirm('確定下架「${esc(l.item)}」？'))act(()=>api('/api/listing/save',{id:'${l.id}'}))">下架</button>`:''}
+  ${!S.me?'<p class="muted">登入後才能購買</p>':''}</div>`;
+ };
+ if(mkTab==='market'){
+  h+=`<input placeholder="🔍 搜尋道具或賣家..." oninput="const q=this.value.trim().toLowerCase();document.querySelectorAll('.mkcard').forEach(c=>c.style.display=(!q||c.dataset.search.includes(q))&&(mkFilter==='all'||c.dataset.mode===mkFilter)?'':'none')" style="margin-bottom:12px">
+  <div style="display:flex;gap:8px;margin-bottom:14px">${[['all','全部'],['fixed','💰 固定價'],['bid','🎯 競標']].map(([k,n])=>`<button onclick="mkFilter='${k}';render()" style="padding:8px 18px;border-radius:999px;font-weight:800;cursor:pointer;${mkFilter===k?'background:#0c0f18;color:#f5c451;border:1px solid #f5c451':'background:#10131d;color:#8b93a7;border:1px solid #232840'}">${n}</button>`).join('')}</div>`;
+  const list=open.filter(l=>mkFilter==='all'||(l.mode||'fixed')===mkFilter);
+  h+=list.length?list.map(card).join(''):`<div style="border:1px dashed #2a2f42;border-radius:14px;padding:56px 20px;text-align:center;color:#8b93a7"><div style="font-size:44px">🛒</div><p>目前沒有掛賣中的商品</p></div>`;
+ }else if(mkTab==='mine'){
+  const myAll=S.me?S.listings.filter(l=>l.sellerId===S.me.id||l.buyerId===S.me.id||(l.bids||[]).some(b=>b.userId===S.me.id)):[];
+  h+=myAll.length?myAll.map(l=>l.status==='sold'?`<div class="card"><b>${esc(l.item)}</b> <span class="tag">已售出</span><p>${esc(l.sellerName)} 賣給 ${esc(l.buyerName||'')}，${fmtN(l.dealPrice||l.price)} ${l.currency} <span class="muted">${dt(l.soldAt)}</span></p></div>`:l.status==='cancelled'?`<div class="card"><b>${esc(l.item)}</b> <span class="tag">已下架</span></div>`:card(l)).join(''):'<div class="card">你還沒有任何交易，去市場逛逛或開新掛單。</div>';
+ }else{
+  h+='<div class="card"><h3>📦 道具庫</h3>'+(S.items.length?S.items.map(i=>{const pr=S.itemPrices.filter(x=>x.item===i.name);return `<p><b>${esc(i.name)}</b>${pr.length?' <span class="muted">參考價 '+pr.map(x=>fmtN(x.price)+' '+x.currency).join('、')+'</span>':''}</p>`;}).join(''):'<p class="muted">道具庫還沒有道具，會長或幹部可在血盟大廳「道具」新增。</p>')+'</div>';
+ }
  $('#app').innerHTML=h;
 }
 
@@ -375,17 +404,17 @@ function ledger(){
 }
 
 function review(){
- if(!canSee('review')){$('#app').innerHTML='<div class="card">你沒有看審核管理的權限，請找最高管理員開放。</div>';return;}
+ if(!canSee('review')&&!S.requests.some(r=>r.reviewerId===S.me.id)){$('#app').innerHTML='<div class="card">你沒有看審核管理的權限，請找最高管理員開放。</div>';return;}
  const pend=S.members.filter(m=>m.status==='pending');
  const req=S.requests.filter(r=>r.status==='pending');
  const done=S.requests.filter(r=>r.status!=='pending');
  let h='<h2>審核管理</h2>';
- h+='<div class="card" id="sec-people"><h3>人員審核（待審核申請）</h3>'+(pend.length?pend.map(m=>`<p>${esc(m.gameName)}（帳號 ${esc(m.username||'')}）${isAdmin()?`
+ if(canSee('review'))h+='<div class="card" id="sec-people"><h3>人員審核（待審核申請）</h3>'+(pend.length?pend.map(m=>`<p>${esc(m.gameName)}（帳號 ${esc(m.username||'')}）${isAdmin()?`
  <button class="small" onclick="act(()=>api('/api/member/review',{id:'${m.id}',approve:true}))">通過</button>
  <button class="danger small" onclick="act(()=>api('/api/member/review',{id:'${m.id}',approve:false}))">拒絕</button>`:' <span class="muted">（只有最高管理員可以審核）</span>'}</p>`).join(''):'<p class="muted">沒有待審核的成員申請</p>')+'</div>';
- h+='<div class="card" id="sec-req"><h3>領取審核／入帳審核</h3>'+(req.length?req.map(r=>`<p>${esc(r.userName)} 申請${r.kind==='withdraw'?'領取分紅':'入帳'} ${r.amount} ${r.currency} <span class="muted">${dt(r.createdAt)} ${esc(r.note||'')}</span>${isAdmin()?`
+ h+='<div class="card" id="sec-req"><h3>領取審核／入帳審核</h3>'+(req.length?req.map(r=>`<p>${esc(r.userName)} 申請${r.kind==='withdraw'?'領取分紅':'入帳'} ${r.amount} ${r.currency}${r.reviewerName?'｜審核者 '+esc(r.reviewerName):''} <span class="muted">${dt(r.createdAt)} ${esc(r.note||'')}</span>${(isAdmin()||r.reviewerId===S.me.id)?`
  <button class="small" onclick="act(()=>api('/api/request/review',{id:'${r.id}',approve:true}))">通過</button>
- <button class="danger small" onclick="act(()=>api('/api/request/review',{id:'${r.id}',approve:false}))">拒絕</button>`:' <span class="muted">（只有最高管理員可以審核）</span>'}</p>`).join(''):'<p class="muted">沒有待審核的領取／入帳申請</p>')+'</div>';
+ <button class="danger small" onclick="act(()=>api('/api/request/review',{id:'${r.id}',approve:false}))">拒絕</button>`:' <span class="muted">（只有會長或被指定的幹部可以審核）</span>'}</p>`).join(''):'<p class="muted">沒有待審核的領取／入帳申請</p>')+'</div>';
  if(done.length)h+='<div class="card"><h3>已審核</h3>'+done.map(r=>`<p>${esc(r.userName)} ${r.kind==='withdraw'?'領取分紅':'入帳'} ${r.amount} ${r.currency} <span class="tag">${r.status==='approved'?'已通過':'已拒絕'}</span> <span class="muted">${dt(r.reviewedAt)}</span></p>`).join('')+'</div>';
  $('#app').innerHTML=h;
 }
@@ -562,13 +591,34 @@ function transferPage(){
 }
 function requestPage(kind){
  if(!S.me)return login();
- const title=kind==='withdraw'?'申請領取分紅':'申請入帳';
  const myReq=S.requests.filter(r=>r.userId===S.me.id&&r.kind===kind);
- $('#app').innerHTML=`<h2>${title}</h2><div class="card"><p class="price">天幣 ${S.me.balance['天幣']}　元寶 ${S.me.balance['元寶']}</p>
- <div class="row"><select id="rq_cur">${curOptions()}</select><input id="rq_amt" type="number" min="1" placeholder="金額"></div>
- <input id="rq_note" placeholder="備註">
- <button onclick="act(async()=>{const d=await api('/api/request/create',{kind:'${kind}',currency:$('#rq_cur').value,amount:$('#rq_amt').value,note:$('#rq_note').value});alert(d.message);})">送出申請</button>
- ${myReq.map(r=>`<p>${r.amount} ${r.currency} <span class="tag">${r.status==='pending'?'待審核':r.status==='approved'?'已通過':'已拒絕'}</span> <span class="muted">${dt(r.createdAt)} ${esc(r.note||'')}</span></p>`).join('')}</div>`;
+ const myList=myReq.length?`<div style="margin-top:18px">${myReq.map(r=>`<p style="color:#cfd6e4">${fmtN(r.amount)} ${r.currency}${r.reviewerName?'｜審核者 '+esc(r.reviewerName):''} <span class="tag">${r.status==='pending'?'待審核':r.status==='approved'?'已通過':'已拒絕'}</span> <span class="muted">${dt(r.createdAt)} ${esc(r.note||'')}</span></p>`).join('')}</div>`:'';
+ if(kind!=='withdraw'){
+  $('#app').innerHTML=`<h2>申請入帳</h2><div class="card"><p class="price">天幣 ${fmtN(S.me.balance['天幣'])}　元寶 ${fmtN(S.me.balance['元寶'])}</p>
+  <div class="row"><select id="rq_cur">${curOptions()}</select><input id="rq_amt" type="number" min="1" placeholder="金額"></div>
+  <input id="rq_note" placeholder="備註">
+  <button onclick="act(async()=>{const d=await api('/api/request/create',{kind:'deposit',currency:$('#rq_cur').value,amount:$('#rq_amt').value,note:$('#rq_note').value});alert(d.message);})">送出申請</button>${myList}</div>`;
+  return;
+ }
+ const reviewers=approvedMembers().filter(m=>['admin','cadre'].includes(m.role)&&m.id!==S.me.id);
+ $('#app').innerHTML=`<div style="max-width:460px;margin:24px auto;background:linear-gradient(180deg,#141824,#10131d);border:1px solid #2a2f42;border-radius:18px;padding:28px 26px;box-shadow:0 18px 50px rgba(0,0,0,.45)">
+ <div style="text-align:center;font-size:26px;font-weight:900;color:#f5c451">📩 申請領取分紅</div>
+ <p style="text-align:center;color:#8b93a7;margin:8px 0 18px">送出後由幹部／會長審核撥款，凍結金額至審核完成</p>
+ <div style="display:flex;gap:10px;margin-bottom:20px">
+  <div style="flex:1;background:#0c0f18;border:1px solid ${wdCur==='天幣'?'#f5c451':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">🪙 我的天幣餘額</div><div style="font-size:22px;font-weight:900;color:#f5c451">${fmtN(S.me.balance['天幣'])}</div></div>
+  <div style="flex:1;background:#0c0f18;border:1px solid ${wdCur==='元寶'?'#f5c451':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">💎 我的元寶餘額</div><div style="font-size:22px;font-weight:900;color:#f5c451">${fmtN(S.me.balance['元寶'])}</div></div>
+ </div>
+ <label style="font-weight:800;display:block;margin-bottom:8px">審核對象 <span style="background:#3a2f14;color:#f5c451;border-radius:999px;padding:2px 10px;font-size:12px;margin-left:6px">幹部／會長</span></label>
+ <select id="wd_reviewer" style="margin-bottom:18px"><option value="">選擇審核者（不選＝會長審核）</option>${reviewers.map(m=>`<option value="${m.id}">${esc(m.gameName)}（${m.role==='admin'?'會長':'幹部'}）</option>`).join('')}</select>
+ <label style="font-weight:800;display:block;margin-bottom:8px">選擇幣別</label>
+ <div style="display:flex;gap:10px;margin-bottom:18px">${['天幣','元寶'].map(c=>`<button onclick="wdCur='${c}';render()" style="flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;${wdCur===c?'background:#f5c451;color:#1a1405;border:1px solid #f5c451':'background:#0c0f18;color:#cfd6e4;border:1px solid #2a2f42'}">${c==='天幣'?'🪙':'💎'} ${c}</button>`).join('')}</div>
+ <label style="font-weight:800;display:block;margin-bottom:8px">提領金額 <span style="color:#8b93a7;font-weight:400;font-size:13px">（可用 ${fmtN(S.me.balance[wdCur])} ${wdCur}）</span></label>
+ <div style="display:flex;align-items:center;gap:8px;background:#0c0f18;border:1px solid #2a2f42;border-radius:10px;padding:0 14px;margin-bottom:12px"><span style="color:#f5c451;font-weight:900">$</span><input id="wd_amt" type="number" min="1" placeholder="輸入金額" style="border:none;background:transparent;flex:1;padding:14px 0;font-size:17px"></div>
+ <input id="wd_note" placeholder="備註（可留空）" style="margin-bottom:18px">
+ <button class="goldbtn" style="width:100%;padding:16px;font-size:17px;border-radius:12px" onclick="const amt=Number($('#wd_amt').value);if(!amt||amt<=0){alert('請輸入提領金額');return;}if(amt>S.me.balance[wdCur]){alert('餘額不足，你只有 '+S.me.balance[wdCur]+' '+wdCur);return;}act(async()=>{const d=await api('/api/request/create',{kind:'withdraw',currency:wdCur,amount:amt,note:$('#wd_note').value,reviewerId:$('#wd_reviewer').value});alert(d.message);})">送出申請給幹部</button>
+ <p style="text-align:center;color:#8b93a7;font-size:13px;margin:14px 0 0"><span style="color:#2ecc71">●</span> 申請後請靜候審核，撥款會即時通知</p>
+ ${myList}
+ </div>`;
 }
 function trendPage(){
  $('#app').innerHTML='<h2>道具走勢</h2>'+(S.trend.length?'<div class="card"><table><tr><th>物品</th><th>最近成交</th><th>漲跌</th><th>平均</th><th>最低–最高</th><th>紀錄</th></tr>'+
