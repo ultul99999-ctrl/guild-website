@@ -321,7 +321,7 @@ function publicState(me, guild) {
   const guilds = root.guilds.map(g => ({ id: g.id, name: g.guild.name, leader: g.guild.leader, game: g.guild.game, hasAdmin: g.users.some(u => u.role === 'admin') }));
   if (!me || !guild) {
     const m = mainGuild();
-    return { guild: m ? m.guild : { name: '火焰分寶', leader: '', game: '天堂經典服' }, guildId: m ? m.id : null, guilds, exchangeRate: m ? (m.exchangeRate || 100) : 100, notice: publicState.notice || null, vault: { '天幣': 0, '元寶': 0 }, currencies: CUR,
+    return { guild: m ? m.guild : { name: '火焰分寶', leader: '', game: '天堂經典服' }, guildId: m ? m.id : null, guilds, storage: STORAGE_MODE, exchangeRate: m ? (m.exchangeRate || 100) : 100, notice: publicState.notice || null, vault: { '天幣': 0, '元寶': 0 }, currencies: CUR,
       features: Object.fromEntries(FEATURES.map(f => [f, true])),
       hasAdmin: false, me: null, members: [], auctions: [], ledger: [],
       history: [], announcements: [], requests: [], listings: [], itemPrices: [], items: [], bosses: [],
