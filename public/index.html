@@ -141,7 +141,7 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 <div id="modalOverlay" class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
 <button id="bell" title="通知" onclick="toggleBell()">🔔</button><div id="bellPanel" class="card"></div>
 <script>
-document.body.dataset.theme=localStorage.getItem('flameTheme')||'gold';let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',acCur='天幣',acFilter='all',trDays=30,trQ='',trChart=true,atDays=30,dpCur='天幣',navOpen={personal:true,items:true,review:true,manage:true};
+document.body.dataset.theme=localStorage.getItem('flameTheme')||'gold';let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',acCur='天幣',acFilter='all',trDays=30,trQ='',trChart=true,atDays=30,dpCur='天幣',hsCat='all',hsQ='',navOpen={personal:true,items:true,review:true,manage:true};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const flameIcon=(id,cls)=>`<svg class="flamesvg ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fg${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d92c00"/><stop offset=".55" stop-color="#ff6a00"/><stop offset="1" stop-color="#ffc21c"/></linearGradient><linearGradient id="fi${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffe98a"/></linearGradient></defs><path fill="url(#fg${id})" d="M53 3c3 15 10 22 18 30 8 8 12 16 12 26 0 21-15 36-33 36S17 80 17 59c0-11 5-19 12-27 2 7 5 11 10 14C36 31 42 15 53 3z"/><path fill="url(#fi${id})" d="M50 42c4 8 13 13 13 23 0 9-6 15-13 15s-13-6-13-15c0-8 6-14 13-23z"/></svg>`;
@@ -498,17 +498,28 @@ function manage(){
  $('#app').innerHTML=h;
 }
 
+const HS_CATS=[['open','開啟工單','#3b82f6',/開單|創建.*競標|開啟.*競標|快速開單/],['del','刪除工單','#ef4444',/刪除競標|刪除.*競拍|下架/],['bid','參與競標','#f59e0b',/出價|參與競標|買下|得標/],['wait','等待支付','#a855f7',/待確認|凍結|待繳交|申請領取|待審核|待結算/],['done','完成分配','#22c55e',/結標|完成分配|確認交付|交易完成|分紅.*完成|撥給/],['join','加入分配','#14b8a6',/參與了分紅|加入血盟|審核通過|申請加入|新增幹部/],['new','新增項目','#64748b',/新增道具|新增首領|掛賣|發布公告|建立血盟|記錄掉寶|新增.*項目/],['note','更新備註','#94a3b8',/更新|編輯|備註|改名|設置|權限/],['vault','血盟餘額','#f97316',/轉帳|入帳|金庫|餘額|退出血盟/],['fund','基金分配','#9ca3af',/基金分配|公積金/]];
+function hsClassify(text){const c=HS_CATS.find(c=>c[3].test(text));return c?c[0]:'note';}
+function hsSearch(v){hsQ=v;render();const i=document.getElementById('hs_q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}}
 function history(){
  if(!S.me){$('#app').innerHTML='<div class="card">登入後才能看紀錄。</div>';return;}
- const closed=S.auctions.filter(a=>a.status==='closed');
- let h=canSee('operationLog')?'<h2>歷史紀錄／操作日誌</h2>':'<h2>歷史紀錄</h2>';
- if(closed.length)h+='<div class="card"><h3>已結標競標</h3>'+closed.map(a=>`<p>${esc(a.item)}：${a.winnerName?esc(a.winnerName)+' 以 '+a.currentPrice+' '+a.currency+' 得標':'流標'} <span class="muted">${dt(a.settledAt)}</span></p>`).join('')+'</div>';
- if(canSee('operationLog'))h+='<h3>操作日誌</h3><div class="card">'+(S.history.length?S.history.map(x=>`<p>${esc(x.text)}<br><span class="muted">${dt(x.at)}${x.actor?'｜操作者：'+esc(x.actor):''}</span></p>`).join(''):'<p class="muted">還沒有操作紀錄</p>')+'</div>';
- $('#app').innerHTML=h;
+ const canLog=canSee('operationLog');
+ let entries=[];
+ if(canLog)entries=S.history.map(x=>({cat:hsClassify(x.text),text:x.text,at:x.at,actor:x.actor}));
+ else entries=S.auctions.filter(a=>a.status==='closed').map(a=>({cat:'done',text:`${a.item}：${a.winnerName?a.winnerName+' 以 '+fmtN(a.currentPrice)+' '+a.currency+' 得標':'流標'}`,at:a.settledAt||a.createdAt,actor:''}));
+ const list=entries.filter(e=>(hsCat==='all'||e.cat===hsCat)&&(!hsQ.trim()||e.text.toLowerCase().includes(hsQ.trim().toLowerCase())));
+ const catName=k=>(HS_CATS.find(c=>c[0]===k)||[])[1]||'紀錄';
+ $('#app').innerHTML=`<h2>歷史紀錄</h2>
+ <input id="hs_q" value="${esc(hsQ)}" placeholder="搜尋紀錄內容..." oninput="hsSearch(this.value)" style="margin-bottom:14px">
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px">${HS_CATS.map(([k,n,c])=>`<button onclick="hsCat=hsCat==='${k}'?'all':'${k}';render()" style="padding:8px 18px;border-radius:8px;font-weight:800;cursor:pointer;border:1.5px solid ${c};${hsCat===k?`background:${c};color:#fff`:`background:${c}33;color:#e8ecf4`}">${n}</button>`).join('')}</div>
+ ${!canLog?'<p class="muted">目前顯示已結標競標紀錄；完整操作日誌由最高管理員在功能權限開放。</p>':''}
+ ${list.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px">${list.map(e=>`<div style="background:#10131d;border:1px solid #232840;border-radius:14px;padding:18px 20px">
+  <div style="color:var(--accent);font-weight:900;margin-bottom:10px">${catName(e.cat)}</div>
+  <div style="line-height:1.65;word-break:break-all">${esc(e.text)}</div>
+  <div class="muted" style="margin-top:12px">${dt(e.at)}${e.actor?'｜操作者：'+esc(e.actor):''}</div></div>`).join('')}</div>`
+ :`<div style="border:1px dashed #2a2f42;border-radius:14px;padding:56px 20px;text-align:center;color:#8b93a7"><div style="font-size:40px">📁</div><p>找不到符合條件的紀錄</p></div>`}`;
 }
-let loginMode='login',selGuild='';
-const guildOptions=()=> (S.guilds||[])
-  .map(g=>`<option value="${esc(g.id)}" ${g.id===selGuild?'selected':''}>${esc(g.name)}</option>`).join('');
+
 function curGuild(){const list=S.guilds||[];return list.find(g=>g.id===selGuild)||list[0]||null;}
 const INFO={
  usage:['+1 流程／競標流程','<p style="text-align:center;color:#a99f83">從打王噴寶到分紅，照這個流程走就對了。</p><div class="flow"><div class="flowstep"><div class="ic">⚔️</div><div class="no">第 1 步</div><div class="tx">集體打 BOSS</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎁</div><div class="no">第 2 步</div><div class="tx">噴寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">📋</div><div class="no">第 3 步</div><div class="tx">獲得寶物的人開單，物品繳交至會計或倉庫身上</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">➕</div><div class="no">第 4 步</div><div class="tx">參與打王的去點選「+1」</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🧾</div><div class="no">第 5 步</div><div class="tx">結單</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎯</div><div class="no">第 6 步</div><div class="tx">進入競標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏆</div><div class="no">第 7 步</div><div class="tx">玩家標到物品</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">💰</div><div class="no">第 8 步</div><div class="tx">倉庫與得標玩家索取帳款並給寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏁</div><div class="no">第 9 步</div><div class="tx">此單結標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🪙</div><div class="no">第 10 步</div><div class="tx">系統分配公積金與分紅</div></div></div>'],
