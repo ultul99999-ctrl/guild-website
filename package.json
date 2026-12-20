@@ -1,0 +1,1 @@
+{"description":"沒有坎可以過公會帳務網站","engines":{"node":">=18"},"name":"guild-website","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
