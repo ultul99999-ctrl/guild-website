@@ -12,33 +12,55 @@ const FEATURES = ['transfer', 'withdraw', 'deposit', 'market', 'trend', 'attenda
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 
-let db;
-function defaultDb() {
+// 多血盟架構：root = { guilds: [每個血盟一份完整資料], sessions: {} }
+// db 指向「目前正在處理的那個血盟」，所有既有功能都只動 db，天然隔離。
+let root, db;
+function defaultGuild(name, leader, gid) {
   return {
-    guild: { name: '沒有坎可以過', leader: '坎離', game: '天堂經典服' },
+    id: gid || id(),
+    guild: { name: name || '沒有坎可以過', leader: leader || '坎離', game: '天堂經典服' },
     vault: { '天幣': 0, '元寶': 0 },
-    users: [], auctions: [], ledger: [], history: [], announcements: [], sessions: {},
+    users: [], auctions: [], ledger: [], history: [], announcements: [],
     requests: [], listings: [], itemPrices: [], drops: [], attendance: [], items: [], orderTemplates: [], bosses: [],
     features: Object.fromEntries(FEATURES.map(f => [f, true]))
   };
 }
+const mainGuild = () => root.guilds.find(g => g.id === 'main') || root.guilds[0];
+const guildById = gid => root.guilds.find(g => g.id === gid) || null;
 // 相容舊 data.json：缺的欄位補預設，不動既有帳號資料
-function normalize() {
-  const d = defaultDb();
-  for (const k of Object.keys(d)) if (db[k] === undefined) db[k] = d[k];
-  db.guild = { ...d.guild, ...db.guild };
-  CUR.forEach(c => { if (typeof db.vault[c] !== 'number') db.vault[c] = 0; });
-  db.features = { ...d.features, ...(db.features || {}) };
-  db.users.forEach(u => { u.balance = u.balance || {}; CUR.forEach(c => { if (typeof u.balance[c] !== 'number') u.balance[c] = 0; }); });
-  db.auctions.forEach(a => { a.bossId = a.bossId || null; a.bossName = a.bossName || ''; a.bids = a.bids || []; a.mode = a.mode === 'fixed' ? 'fixed' : 'bid'; a.location = ['warehouse','holder','given'].includes(a.location) ? a.location : 'holder'; a.locationName = a.locationName || ''; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; });
+function normalizeGuild(g) {
+  const d = defaultGuild(g.guild && g.guild.name, g.guild && g.guild.leader, g.id);
+  for (const k of Object.keys(d)) if (g[k] === undefined) g[k] = d[k];
+  g.guild = { ...d.guild, ...g.guild };
+  CUR.forEach(c => { if (typeof g.vault[c] !== 'number') g.vault[c] = 0; });
+  g.features = { ...d.features, ...(g.features || {}) };
+  g.users.forEach(u => { u.balance = u.balance || {}; CUR.forEach(c => { if (typeof u.balance[c] !== 'number') u.balance[c] = 0; }); });
+  g.auctions.forEach(a => { a.bossId = a.bossId || null; a.bossName = a.bossName || ''; a.bids = a.bids || []; a.mode = a.mode === 'fixed' ? 'fixed' : 'bid'; a.location = ['warehouse','holder','given'].includes(a.location) ? a.location : 'holder'; a.locationName = a.locationName || ''; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; });
 }
 function load() {
-  try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); normalize(); }
-  catch { db = defaultDb(); save(); }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    if (Array.isArray(parsed.guilds)) {
+      root = { guilds: parsed.guilds, sessions: parsed.sessions || {} };
+    } else {
+      // 舊版單一血盟資料：整包搬進「沒有坎可以過」，舊登入狀態一併保留
+      const { sessions, ...rest } = parsed;
+      const g = { id: 'main', ...rest };
+      if (!g.guild) g.guild = { name: '沒有坎可以過', leader: '坎離', game: '天堂經典服' };
+      root = { guilds: [g], sessions: sessions || {} };
+      Object.values(root.sessions).forEach(sess => { if (!sess.guildId) sess.guildId = 'main'; });
+    }
+  } catch { root = { guilds: [defaultGuild('沒有坎可以過', '坎離', 'main')], sessions: {} }; }
+  if (!root.guilds.length) root.guilds.push(defaultGuild('沒有坎可以過', '坎離', 'main'));
+  const seen = new Set();
+  root.guilds.forEach(g => { if (!g.id || seen.has(g.id)) g.id = id(); seen.add(g.id); normalizeGuild(g); });
+  if (!root.sessions || typeof root.sessions !== 'object') root.sessions = {};
+  db = mainGuild();
+  save();
 }
 function save() {
   const tmp = DATA_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+  fs.writeFileSync(tmp, JSON.stringify(root, null, 2));
   fs.renameSync(tmp, DATA_FILE);
 }
 load();
@@ -81,8 +103,13 @@ function settle(a) {
   log(`競標「${a.item}」結標：${nameOf(a.winnerId)} 以 ${price} ${cur} 得標，${targets.length} 人各分 ${share} ${cur}，餘數 ${remainder} ${cur} 入公會金庫。`);
 }
 function autoClose() {
+  const prev = db;
   let changed = false;
-  db.auctions.forEach(a => { if (a.status === 'open' && a.endsAt && Date.now() >= Date.parse(a.endsAt)) { settle(a); changed = true; } });
+  root.guilds.forEach(g => {
+    db = g;
+    g.auctions.forEach(a => { if (a.status === 'open' && a.endsAt && Date.now() >= Date.parse(a.endsAt)) { settle(a); changed = true; } });
+  });
+  db = prev;
   if (changed) save();
 }
 setInterval(autoClose, 15000);
@@ -92,14 +119,25 @@ function parseCookies(req) {
   (req.headers.cookie || '').split(';').forEach(p => { const [k, ...v] = p.trim().split('='); if (k) out[k] = decodeURIComponent(v.join('=')); });
   return out;
 }
-function currentUser(req) {
+function currentSession(req) {
   const token = parseCookies(req).sid;
   if (!token) return null;
   const key = crypto.createHash('sha256').update(token).digest('hex');
-  const s = db.sessions[key];
-  if (!s || s.expires < Date.now()) return null;
-  const u = userById(s.userId);
-  return u && u.status === 'approved' ? u : null;
+  const s = root.sessions[key];
+  if (!s) return null;
+  if (s.expires < Date.now()) { delete root.sessions[key]; save(); return null; }
+  const g = guildById(s.guildId) || mainGuild();
+  const u = g.users.find(x => x.id === s.userId);
+  return u && u.status === 'approved' ? { guild: g, user: u } : null;
+}
+function makeSession(res, guild, user, extra) {
+  const token = crypto.randomBytes(32).toString('hex');
+  root.sessions[crypto.createHash('sha256').update(token).digest('hex')] = { userId: user.id, guildId: guild.id, expires: Date.now() + 30 * 864e5 };
+  save();
+  return send(res, 200, { ok: true, guildId: guild.id, ...(extra || {}) }, { 'Set-Cookie': `sid=${token}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax` });
+}
+function dropSessions(guildId, userId) {
+  Object.keys(root.sessions).forEach(k => { const s = root.sessions[k]; if (s.guildId === guildId && s.userId === userId) delete root.sessions[k]; });
 }
 const isAdmin = u => u && u.role === 'admin';
 const isCadre = u => u && (u.role === 'admin' || u.role === 'cadre');
@@ -124,11 +162,21 @@ function priceTrend() {
   }).sort((a, b) => a.item.localeCompare(b.item, 'zh-Hant'));
 }
 
-function publicState(me) {
+function publicState(me, guild) {
   autoClose();
-  const logged = !!me, admin = isAdmin(me), cadre = isCadre(me);
+  const guilds = root.guilds.map(g => ({ id: g.id, name: g.guild.name, leader: g.guild.leader, game: g.guild.game, hasAdmin: g.users.some(u => u.role === 'admin') }));
+  if (!me || !guild) {
+    const m = mainGuild();
+    return { guild: m.guild, guildId: m.id, guilds, vault: { '天幣': 0, '元寶': 0 }, currencies: CUR,
+      features: Object.fromEntries(FEATURES.map(f => [f, true])),
+      hasAdmin: m.users.some(u => u.role === 'admin'), me: null, members: [], auctions: [], ledger: [],
+      history: [], announcements: [], requests: [], listings: [], itemPrices: [], items: [], bosses: [],
+      myOrders: [], drops: [], attendance: [], trend: [] };
+  }
+  db = guild;
+  const logged = true, admin = isAdmin(me), cadre = isCadre(me);
   return {
-    guild: db.guild, vault: db.vault, currencies: CUR, features: db.features,
+    guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features,
     hasAdmin: db.users.some(u => u.role === 'admin'),
     me: me ? { id: me.id, gameName: me.gameName, username: me.username, role: me.role, balance: me.balance } : null,
     members: db.users.filter(u => u.status === 'approved' || admin)
@@ -166,19 +214,25 @@ const featureOff = (res, key) => db.features[key] === false ? (err(res, '這個�
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
-  const me = currentUser(req);
+  let sess = currentSession(req);
+  let me = sess ? sess.user : null;
+  db = sess ? sess.guild : mainGuild();
 
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(__dirname, 'public', 'index.html')));
   }
-  if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, publicState(me));
+  if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, publicState(me, sess ? sess.guild : null));
   if (req.method !== 'POST') return err(res, '找不到頁面');
   const b = await readBody(req);
   const p = url.pathname;
+  // await 之後重新確認身分並把 db 指回自己血盟，避免同時請求互相干擾
+  sess = currentSession(req); me = sess ? sess.user : null; db = sess ? sess.guild : mainGuild();
 
   try {
     if (p === '/api/setup-admin') {
+      db = mainGuild();
+      if (b.guildId && b.guildId !== db.id) return err(res, '其他血盟請用「建立血盟」創立，會長就是該血盟最高管理員');
       if (db.users.some(u => u.role === 'admin')) return err(res, '管理員帳號已建立');
       if (!SETUP_CODE) return err(res, '網站尚未設定管理員建立碼，請會長先在主機設定後再建立');
       const given = Buffer.from(String(b.setupCode || ''));
@@ -190,25 +244,42 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
     if (p === '/api/register') {
+      const g = b.guildId ? guildById(b.guildId) : mainGuild();
+      if (!g) return err(res, '找不到這個血盟，請重新選擇');
+      db = g;
       if (!b.gameName || !b.username || !b.password || b.password.length < 6) return err(res, '請填遊戲名稱、帳號，密碼至少 6 個字');
-      if (db.users.some(u => u.username === b.username)) return err(res, '這個帳號已被使用');
-      const u = { id: id(), gameName: b.gameName, username: b.username, role: 'member', status: 'pending', balance: { '天幣': 0, '元寶': 0 }, createdAt: now() };
-      setPw(u, b.password); db.users.push(u); log(`${u.gameName} 申請加入公會，待審核。`, u.gameName); save();
-      return send(res, 200, { ok: true, message: '申請已送出，請等會長審核通過後再登入。' });
+      if (db.users.some(u => u.username === b.username)) return err(res, '這個帳號在這個血盟已被使用');
+      const u = { id: id(), gameName: String(b.gameName).slice(0, 30), username: b.username, role: 'member', status: 'pending', balance: { '天幣': 0, '元寶': 0 }, createdAt: now() };
+      setPw(u, b.password); db.users.push(u); log(`${u.gameName} 申請加入血盟，待審核。`, u.gameName); save();
+      return send(res, 200, { ok: true, guildId: g.id, message: `申請已送出到「${g.guild.name}」，請等會長審核通過後再登入。` });
+    }
+    // 建立血盟：任何人可創立自己的血盟空間，建立者是該血盟最高管理員（主血盟仍受建立碼保護）
+    if (p === '/api/guild/create') {
+      const name = String(b.guildName || '').trim().slice(0, 30);
+      const gameName = String(b.gameName || '').trim().slice(0, 30);
+      if (!name) return err(res, '請填血盟名稱');
+      if (!gameName || !b.username || !b.password || b.password.length < 6) return err(res, '請填會長遊戲名稱、帳號，密碼至少 6 個字');
+      if (root.guilds.some(g => g.guild.name === name)) return err(res, '這個血盟名稱已被使用，請換一個');
+      const g = defaultGuild(name, gameName);
+      const u = { id: id(), gameName, username: b.username, role: 'admin', status: 'approved', balance: { '天幣': 0, '元寶': 0 }, createdAt: now() };
+      setPw(u, b.password); g.users.push(u);
+      root.guilds.push(g); db = g;
+      log(`血盟「${name}」建立，會長 ${gameName} 是最高管理員。`, gameName);
+      return makeSession(res, g, u, { message: `血盟「${name}」建立完成，你是會長／最高管理員。` });
     }
     if (p === '/api/login') {
+      const g = b.guildId ? guildById(b.guildId) : mainGuild();
+      if (!g) return err(res, '找不到這個血盟，請重新選擇');
+      db = g;
       const u = db.users.find(x => x.username === b.username);
-      if (!u || !checkPw(u, b.password || '')) return err(res, '帳號或密碼錯誤');
+      if (!u || !checkPw(u, b.password || '')) return err(res, '帳號或密碼錯誤（請確認血盟選對了）');
       if (u.status === 'pending') return err(res, '帳號待會長審核，通過後才能登入');
       if (u.status !== 'approved') return err(res, '帳號已被停用，請找會長');
-      const token = crypto.randomBytes(32).toString('hex');
-      db.sessions[crypto.createHash('sha256').update(token).digest('hex')] = { userId: u.id, expires: Date.now() + 30 * 864e5 };
-      save();
-      return send(res, 200, { ok: true }, { 'Set-Cookie': `sid=${token}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax` });
+      return makeSession(res, g, u);
     }
     if (p === '/api/logout') {
       const token = parseCookies(req).sid;
-      if (token) delete db.sessions[crypto.createHash('sha256').update(token).digest('hex')];
+      if (token) delete root.sessions[crypto.createHash('sha256').update(token).digest('hex')];
       save();
       return send(res, 200, { ok: true }, { 'Set-Cookie': 'sid=; HttpOnly; Path=/; Max-Age=0' });
     }
@@ -559,18 +630,19 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/member/reset-password') {
       const u = userById(b.id); if (!u) return err(res, '找不到成員');
       if (!b.password || b.password.length < 6) return err(res, '新密碼至少 6 個字');
-      setPw(u, b.password);
+      setPw(u, b.password); dropSessions(db.id, u.id);
       log(`會長重設 ${u.gameName} 的密碼。`, me.gameName); save(); return send(res, 200, { ok: true });
     }
     if (p === '/api/member/delete') {
       const u = userById(b.id); if (!u) return err(res, '找不到成員');
       if (u.role === 'admin') return err(res, '不能刪除最高管理員');
-      db.users = db.users.filter(x => x.id !== b.id);
+      db.users = db.users.filter(x => x.id !== b.id); dropSessions(db.id, u.id);
       log(`會長刪除成員 ${u.gameName}。`, me.gameName); save(); return send(res, 200, { ok: true });
     }
     // 血盟設置
     if (p === '/api/guild/save') {
-      ['name', 'leader', 'game'].forEach(k => { if (b[k]) db.guild[k] = b[k]; });
+      if (b.name && root.guilds.some(g => g.id !== db.id && g.guild.name === String(b.name).trim())) return err(res, '這個血盟名稱已被其他血盟使用');
+      ['name', 'leader', 'game'].forEach(k => { if (b[k]) db.guild[k] = String(b[k]).trim().slice(0, 30); });
       log('會長更新公會資料。', me.gameName); save(); return send(res, 200, { ok: true });
     }
     if (p === '/api/announcement/save') {
