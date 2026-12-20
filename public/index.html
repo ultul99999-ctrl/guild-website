@@ -42,6 +42,21 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 .subnav button{flex:1;background:transparent;color:#b7a97e;box-shadow:none;border-radius:10px;padding:12px 8px}
 .subnav button.on{background:linear-gradient(180deg,#ffd75e,#eda91c);color:#161200}
 .loginwrap{max-width:460px;margin:6vh auto}.loginwrap .card{padding:30px;border-color:#4a3d1c}
+body.authless aside,body.authless .topbar,body.authless #bell{display:none}
+body.authless main{max-width:560px;padding-top:4vh}
+.authcard{background:linear-gradient(180deg,#191a24,#101118);border:1px solid #35324a;border-radius:24px;padding:38px 34px 30px;box-shadow:0 24px 60px #000c}
+.authgem{text-align:center;font-size:30px;color:#ffd75e;text-shadow:0 0 18px #e8b93c}
+.authtitle{text-align:center;font-size:32px;font-weight:900;margin:8px 0 2px;color:#fff;text-shadow:0 0 16px #e8b93c66}
+.authsub{text-align:center;color:#8f8aa3;letter-spacing:6px;font-size:13px;margin-bottom:24px}
+.authcard select{background:#14151f;color:#b9b4c9;border:1px solid #33354a;padding:14px;border-radius:12px}
+.authcard input{background:#eef1f8;color:#16181f;border:1px solid #c9cede;padding:14px;border-radius:12px}
+.authcard input::placeholder{color:#7c8194}
+.authbtn{width:100%;padding:16px;font-size:17px;border-radius:12px;margin-top:12px}
+.authlinks{display:flex;justify-content:space-between;gap:8px;margin-top:22px;flex-wrap:wrap}
+.authlinks button{background:none;box-shadow:none;color:#9db4c8;font-weight:400;padding:4px 2px;font-size:15px}
+.authlinks button:hover{color:#ffd75e}
+.authnote{color:#a99f83;font-size:14px;line-height:1.7;margin:12px 2px 0}
+.backlink{background:none;box-shadow:none;color:#9db4c8;font-weight:400;padding:4px 0;margin-top:14px}
 .logintabs{display:flex;gap:8px;margin:14px 0}.logintabs button{flex:1}
 .goldtag{display:inline-block;background:linear-gradient(180deg,#ffd75e,#eda91c);color:#161200;font-weight:800;border-radius:8px;padding:3px 12px;font-size:13px}
 .sectitle{font-size:20px;font-weight:800;border-left:4px solid #e8b93c;padding-left:10px;margin:26px 0 6px}
@@ -97,6 +112,7 @@ async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'
 async function load(){S=await (await fetch('/api/state')).json();render();}
 async function act(fn){try{await fn();await load();}catch(e){alert(e.message);}}
 function nav(){
+ document.body.classList.toggle('authless',!S.me);
  const item=(k,ic,n,sec)=>`<button class="${tab===k&&!sec?'on':''}" onclick="${sec?`goSec('${k}','${sec}')`:`go('${k}')`}"><span class="ic">${ic}</span>${n}</button>`;
  const head=(key,n)=>`<button class="navhead ${navOpen[key]?'':'closed'}" onclick="navOpen.${key}=!navOpen.${key};nav()"><span>${n}</span><span class="arrow">▾</span></button>`;
  const sec=(key,inner)=>head(key,{personal:'個人功能',items:'競標／物品',review:'審核管理',manage:'公會管理'}[key])+(navOpen[key]?`<div class="navitems">${inner}</div>`:'');
@@ -138,7 +154,7 @@ function nav(){
 }
 function goSec(k,id){tab=k;document.querySelector('#sidebar').classList.remove('open');render();const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
 function go(k){if(k==='logout'){act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;document.querySelector('#sidebar').classList.remove('open');render();}
-function render(){nav();({home,auction,market,account,members,ledger,review,manage,history,login,transfer:transferPage,withdraw:()=>requestPage('withdraw'),deposit:()=>requestPage('deposit'),trend:trendPage,settings:settingsPage,attendance:attendancePage,pricing:pricingPage,drops:dropsPage,bosses:bossesPage}[tab]||home)();}
+function render(){nav();if(!S.me){login();return;}({home,auction,market,account,members,ledger,review,manage,history,login,transfer:transferPage,withdraw:()=>requestPage('withdraw'),deposit:()=>requestPage('deposit'),trend:trendPage,settings:settingsPage,attendance:attendancePage,pricing:pricingPage,drops:dropsPage,bosses:bossesPage}[tab]||home)();}
 const curOptions=sel=>['天幣','元寶'].map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
 const approvedMembers=()=>S.members.filter(m=>m.status==='approved');
 
@@ -376,24 +392,60 @@ function history(){
  h+='<div class="card">'+S.history.map(x=>`<p>${esc(x.text)}<br><span class="muted">${dt(x.at)}${x.actor?'｜操作者：'+esc(x.actor):''}</span></p>`).join('')+'</div>';
  $('#app').innerHTML=h;
 }
-let loginMode='login';
+let loginMode='login',selGuild='';
+const guildOptions=()=> (S.guilds&&S.guilds.length?S.guilds:[{id:S.guildId||'main',name:S.guild.name,hasAdmin:S.hasAdmin}])
+  .map(g=>`<option value="${esc(g.id)}" ${g.id===selGuild?'selected':''}>${esc(g.name)}</option>`).join('');
+function curGuild(){const list=S.guilds||[];return list.find(g=>g.id===selGuild)||list[0]||{id:'main',name:S.guild.name,hasAdmin:S.hasAdmin};}
+function authShell(inner){
+ return `<div class="loginwrap"><div class="authcard"><div class="authgem">◆</div>
+ <div class="authtitle">沒有坎可以過</div><div class="authsub">公會分寶系統</div>${inner}</div></div>`;
+}
 function login(){
- const setup=!S.hasAdmin?`<div class="card"><h2>第一次使用：建立最高管理員</h2>
- <input id="a_game" value="坎離" placeholder="遊戲名稱"><input id="a_user" value="坎離" placeholder="帳號">
- <input id="a_pw" type="password" placeholder="設定密碼（至少 6 個字）">
- <input id="a_code" type="password" placeholder="管理員建立碼（只有會長知道）">
- <button onclick="act(async()=>{await api('/api/setup-admin',{gameName:$('#a_game').value,username:$('#a_user').value,password:$('#a_pw').value,setupCode:$('#a_code').value});alert('管理員帳號建立完成，請登入');})">建立最高管理員</button></div>`:'';
- $('#app').innerHTML=`<div class="loginwrap">${setup}<div class="card">
- <h2 style="text-align:center">${esc(S.guild.name)}</h2><p class="muted" style="text-align:center">${esc(S.guild.game)}｜會長：${esc(S.guild.leader)}</p>
- <div class="logintabs"><button class="${loginMode==='login'?'on':'alt'}" onclick="loginMode='login';render()">登入</button>
- <button class="${loginMode==='register'?'on':'alt'}" onclick="loginMode='register';render()">申請帳號</button></div>
- ${loginMode==='login'?`<input id="li_user" placeholder="帳號"><input id="li_pw" type="password" placeholder="密碼">
- <button style="width:100%" onclick="act(async()=>{await api('/api/login',{username:$('#li_user').value,password:$('#li_pw').value});tab='home';})">登入</button>`
- :`<input id="r_game" placeholder="遊戲名稱"><input id="r_user" placeholder="自己想的帳號">
- <input id="r_pw" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）">
- <button style="width:100%" onclick="act(async()=>{const d=await api('/api/register',{gameName:$('#r_game').value,username:$('#r_user').value,password:$('#r_pw').value});alert(d.message);loginMode='login';})">送出申請</button>
- <p class="muted">送出後等會長審核，通過後就能登入競標。</p>`}
- </div></div>`;
+ if(!selGuild)selGuild=(S.guilds&&S.guilds[0]&&S.guilds[0].id)||S.guildId||'main';
+ const g=curGuild();
+ const links=`<div class="authlinks"><button onclick="loginMode='register';render()">申請加入血盟</button>
+ <button onclick="loginMode='create';render()">建立血盟</button>
+ <button onclick="loginMode='forgot';render()">忘記密碼</button></div>`;
+ let inner='';
+ if(loginMode==='login'){
+  inner=`<select id="li_guild" onchange="selGuild=this.value;render()"><option value="" disabled>選擇血盟</option>${guildOptions()}</select>
+  <input id="li_user" placeholder="帳號" autocomplete="username">
+  <input id="li_pw" type="password" placeholder="密碼" autocomplete="current-password"
+   onkeydown="if(event.key==='Enter')document.querySelector('#li_btn').click()">
+  <button id="li_btn" class="authbtn" onclick="act(async()=>{await api('/api/login',{guildId:$('#li_guild').value,username:$('#li_user').value,password:$('#li_pw').value});tab='home';})">登入系統</button>
+  ${g&&!g.hasAdmin?`<p class="authnote">「${esc(g.name)}」還沒有最高管理員。會長本人請點下方建立（需要管理員建立碼）。</p>
+  <button class="backlink" onclick="loginMode='setup';render()">會長建立最高管理員帳號 →</button>`:''}
+  ${links}`;
+ }else if(loginMode==='register'){
+  inner=`<h3 style="text-align:center;margin-top:0">申請加入血盟</h3>
+  <select id="r_guild" onchange="selGuild=this.value">${guildOptions()}</select>
+  <input id="r_game" placeholder="遊戲名稱"><input id="r_user" placeholder="自己想的帳號" autocomplete="username">
+  <input id="r_pw" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）" autocomplete="new-password">
+  <button class="authbtn" onclick="act(async()=>{const d=await api('/api/register',{guildId:$('#r_guild').value,gameName:$('#r_game').value,username:$('#r_user').value,password:$('#r_pw').value});alert(d.message);selGuild=d.guildId;loginMode='login';})">送出申請</button>
+  <p class="authnote">送出後要等該血盟會長審核，通過後選對血盟、用你的帳號密碼登入，就能進分寶網站競標。</p>
+  <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
+ }else if(loginMode==='create'){
+  inner=`<h3 style="text-align:center;margin-top:0">建立血盟</h3>
+  <input id="c_guild" placeholder="血盟名稱"><input id="c_game" placeholder="會長遊戲名稱">
+  <input id="c_user" placeholder="會長帳號" autocomplete="username">
+  <input id="c_pw" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）" autocomplete="new-password">
+  <button class="authbtn" onclick="act(async()=>{const d=await api('/api/guild/create',{guildName:$('#c_guild').value,gameName:$('#c_game').value,username:$('#c_user').value,password:$('#c_pw').value});alert(d.message);selGuild=d.guildId;loginMode='login';tab='home';})">建立血盟並登入</button>
+  <p class="authnote">建立後你就是這個血盟的會長／最高管理員，有自己獨立的成員、競標和金庫。成員用「申請加入血盟」選你的血盟申請，你審核通過他們就能進來。</p>
+  <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
+ }else if(loginMode==='forgot'){
+  inner=`<h3 style="text-align:center;margin-top:0">忘記密碼</h3>
+  <p class="authnote">請找你自己血盟的會長幫你重設密碼：會長登入後到「成員管理」，在你的名字旁邊按「重設密碼」設定新密碼，你再用新密碼登入。</p>
+  <p class="authnote">如果是會長本人忘記密碼，請聯絡網站管理者處理。</p>
+  <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
+ }else{ // setup：主血盟建立最高管理員（建立碼保護）
+  inner=`<h3 style="text-align:center;margin-top:0">建立最高管理員</h3>
+  <input id="a_game" value="坎離" placeholder="遊戲名稱"><input id="a_user" value="坎離" placeholder="帳號">
+  <input id="a_pw" type="password" placeholder="設定密碼（至少 6 個字）">
+  <input id="a_code" type="password" placeholder="管理員建立碼（只有會長知道，不要給成員）">
+  <button class="authbtn" onclick="act(async()=>{await api('/api/setup-admin',{guildId:'main',gameName:$('#a_game').value,username:$('#a_user').value,password:$('#a_pw').value,setupCode:$('#a_code').value});alert('管理員帳號建立完成，請登入');loginMode='login';})">建立最高管理員</button>
+  <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
+ }
+ $('#app').innerHTML=authShell(inner);
 }
 function transferPage(){
  if(!S.me)return login();
