@@ -30,7 +30,7 @@ function normalize() {
   CUR.forEach(c => { if (typeof db.vault[c] !== 'number') db.vault[c] = 0; });
   db.features = { ...d.features, ...(db.features || {}) };
   db.users.forEach(u => { u.balance = u.balance || {}; CUR.forEach(c => { if (typeof u.balance[c] !== 'number') u.balance[c] = 0; }); });
-  db.auctions.forEach(a => { a.bids = a.bids || []; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; });
+  db.auctions.forEach(a => { a.bids = a.bids || []; a.mode = a.mode === 'fixed' ? 'fixed' : 'bid'; a.location = ['warehouse','holder','given'].includes(a.location) ? a.location : 'holder'; a.locationName = a.locationName || ''; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; });
 }
 function load() {
   try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); normalize(); }
@@ -284,6 +284,16 @@ const server = http.createServer(async (req, res) => {
       autoClose();
       const a = db.auctions.find(x => x.id === b.auctionId);
       if (!a || a.status !== 'open') return err(res, '競標已結束或不存在');
+      if (a.mode === 'fixed') {
+        const price = a.startPrice;
+        if (!price) return err(res, '固定金額尚未設定價格');
+        if (me.balance[a.currency] < price) return err(res, `餘額不足，你只有 ${me.balance[a.currency]} ${a.currency}，固定金額需要 ${price} ${a.currency}`);
+        a.currentPrice = price; a.highestBidderId = me.id;
+        a.bids.push({ userId: me.id, amount: price, at: now() });
+        log(`${me.gameName} 以固定金額 ${price} ${a.currency} 買下「${a.item}」。`, me.gameName);
+        settle(a); save();
+        return send(res, 200, { ok: true, fixed: true });
+      }
       const amount = Math.floor(Number(b.amount));
       const min = a.bids.length ? a.currentPrice + a.minIncrement : a.startPrice;
       if (!amount || amount < min) return err(res, `出價至少要 ${min} ${a.currency}`);
@@ -296,16 +306,35 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/auction/save') {
       if (!isCadre(me)) return err(res, '只有幹部和會長可以開單');
       if (!b.item || !CUR.includes(b.currency)) return err(res, '請填物品名稱並選擇幣別');
-      const fields = { item: b.item, currency: b.currency, startPrice: Math.max(0, Math.floor(Number(b.startPrice) || 0)), minIncrement: Math.max(1, Math.floor(Number(b.minIncrement) || 1)), endsAt: b.endsAt || null, dividendIds: Array.isArray(b.dividendIds) ? b.dividendIds : [], note: b.note || '' };
+      const mode = b.mode === 'fixed' ? 'fixed' : 'bid';
+      const location = ['warehouse', 'holder', 'given'].includes(b.location) ? b.location : 'holder';
+      const locationName = location === 'given' ? String(b.locationName || '').slice(0, 30) : '';
+      if (location === 'given' && !locationName) return err(res, '請填道具給了誰');
+      const startPrice = Math.max(0, Math.floor(Number(b.startPrice) || 0));
+      if (mode === 'fixed' && !startPrice) return err(res, '固定金額請填價格');
+      const fields = { item: String(b.item).slice(0, 60), currency: b.currency, mode, location, locationName, startPrice, minIncrement: Math.max(1, Math.floor(Number(b.minIncrement) || 100)), endsAt: b.endsAt || null, dividendIds: Array.isArray(b.dividendIds) ? b.dividendIds : [], note: b.note || '' };
+      const stock = b.timing === 'stock';
       if (b.id) {
         const a = db.auctions.find(x => x.id === b.id);
         if (!a) return err(res, '找不到競標');
-        Object.assign(a, fields); log(`${me.gameName} 編輯競標「${a.item}」。`, me.gameName);
+        Object.assign(a, fields);
+        if (a.status === 'inventory' && !stock) { a.status = 'open'; a.currentPrice = fields.startPrice; log(`${me.gameName} 把庫存「${a.item}」開標，${mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPrice} ${fields.currency}。`, me.gameName); }
+        else if (a.status === 'open' && stock && !a.bids.length) { a.status = 'inventory'; log(`${me.gameName} 把「${a.item}」先入庫，之後再標。`, me.gameName); }
+        else log(`${me.gameName} 編輯競標「${a.item}」。`, me.gameName);
       } else {
-        db.auctions.unshift({ id: id(), ...fields, currentPrice: fields.startPrice, highestBidderId: null, winnerId: null, status: 'open', delivery: null, bids: [], createdAt: now(), createdBy: me.id });
-        log(`${me.gameName} 開單「${fields.item}」，起標 ${fields.startPrice} ${fields.currency}。`, me.gameName);
+        db.auctions.unshift({ id: id(), ...fields, currentPrice: fields.startPrice, highestBidderId: null, winnerId: null, status: stock ? 'inventory' : 'open', delivery: null, bids: [], createdAt: now(), createdBy: me.id });
+        log(stock ? `${me.gameName} 把「${fields.item}」先入庫，之後再標。` : `${me.gameName} 開單「${fields.item}」，${mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPrice} ${fields.currency}。`, me.gameName);
       }
       save(); return send(res, 200, { ok: true });
+    }
+    // 從庫存開標
+    if (p === '/api/auction/open') {
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以開標');
+      const a = db.auctions.find(x => x.id === b.id);
+      if (!a || a.status !== 'inventory') return err(res, '這件不在庫存');
+      a.status = 'open'; a.currentPrice = a.startPrice;
+      log(`${me.gameName} 把庫存「${a.item}」開標。`, me.gameName); save();
+      return send(res, 200, { ok: true });
     }
     // 停止出價，進入待結算
     if (p === '/api/auction/end') {
