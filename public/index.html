@@ -140,7 +140,7 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 <div id="modalOverlay" class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
 <button id="bell" title="通知" onclick="toggleBell()">🔔</button><div id="bellPanel" class="card"></div>
 <script>
-let S=null,tab='home',auctionFilter='open',navOpen={personal:true,items:true,review:true,manage:true};
+let S=null,tab='home',auctionFilter='open',trCur='天幣',navOpen={personal:true,items:true,review:true,manage:true};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const flameIcon=(id,cls)=>`<svg class="flamesvg ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fg${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d92c00"/><stop offset=".55" stop-color="#ff6a00"/><stop offset="1" stop-color="#ffc21c"/></linearGradient><linearGradient id="fi${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffe98a"/></linearGradient></defs><path fill="url(#fg${id})" d="M53 3c3 15 10 22 18 30 8 8 12 16 12 26 0 21-15 36-33 36S17 80 17 59c0-11 5-19 12-27 2 7 5 11 10 14C36 31 42 15 53 3z"/><path fill="url(#fi${id})" d="M50 42c4 8 13 13 13 23 0 9-6 15-13 15s-13-6-13-15c0-8 6-14 13-23z"/></svg>`;
@@ -539,13 +539,26 @@ function login(){
 function transferPage(){
  if(!S.me)return login();
  const others=approvedMembers().filter(m=>m.id!==S.me.id);
- $('#app').innerHTML=`<h2>轉帳</h2><div class="card"><p class="price">我的餘額：天幣 ${S.me.balance['天幣']}　元寶 ${S.me.balance['元寶']}</p>
- ${others.length?`<label>收款成員</label><select id="tr_to">${others.map(m=>`<option value="${m.id}">${esc(m.gameName)}</option>`).join('')}</select>
- <div class="row"><select id="tr_cur">${curOptions()}</select><input id="tr_amt" type="number" min="1" placeholder="轉帳金額"></div>
- <input id="tr_note" placeholder="備註（可留空）">
- <button onclick="if(confirm('確定轉帳？送出後不能取消'))act(async()=>{await api('/api/transfer',{toId:$('#tr_to').value,currency:$('#tr_cur').value,amount:$('#tr_amt').value,note:$('#tr_note').value});alert('轉帳完成');})">確定轉帳</button>
- <p class="muted">提醒：帳戶裡要有足夠餘額才能轉。餘額不足時，先到「申請入帳」申請，或請會長幫你記帳入帳。</p>`
- :'<p>目前沒有其他已核准的成員可以收款。等成員申請、會長審核通過後，就能轉帳給他。</p>'}</div>`;
+ const bal=c=>fmtN(S.me.balance[c]);
+ $('#app').innerHTML=`<div style="max-width:460px;margin:24px auto;background:linear-gradient(180deg,#141824,#10131d);border:1px solid #2a2f42;border-radius:18px;padding:28px 26px;box-shadow:0 18px 50px rgba(0,0,0,.45)">
+ <div style="text-align:center;font-size:26px;font-weight:900;color:#f5c451">💸 快速轉帳</div>
+ <p style="text-align:center;color:#8b93a7;margin:8px 0 18px">血盟內成員間互轉，送出後立即扣款</p>
+ <div style="display:flex;gap:10px;margin-bottom:20px">
+  <div style="flex:1;background:#0c0f18;border:1px solid ${trCur==='天幣'?'#f5c451':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">🪙 我的天幣餘額</div><div style="font-size:22px;font-weight:900;color:#f5c451">${bal('天幣')}</div></div>
+  <div style="flex:1;background:#0c0f18;border:1px solid ${trCur==='元寶'?'#f5c451':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">💎 我的元寶餘額</div><div style="font-size:22px;font-weight:900;color:#f5c451">${bal('元寶')}</div></div>
+ </div>
+ ${others.length?`<label style="font-weight:800;display:block;margin-bottom:8px">收款對象</label>
+ <input id="tr_search" placeholder="🔍 輸入名稱搜尋收款者..." oninput="const q=this.value.trim();[...document.querySelectorAll('#tr_to option')].forEach(o=>o.hidden=q&&!o.textContent.includes(q));const v=[...document.querySelectorAll('#tr_to option')].find(o=>!o.hidden);if(v)$('#tr_to').value=v.value;" style="margin-bottom:8px">
+ <select id="tr_to" style="margin-bottom:18px">${others.map(m=>`<option value="${m.id}">${esc(m.gameName)}</option>`).join('')}</select>
+ <label style="font-weight:800;display:block;margin-bottom:8px">選擇幣別</label>
+ <div style="display:flex;gap:10px;margin-bottom:18px">${['天幣','元寶'].map(c=>`<button onclick="trCur='${c}';render()" style="flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;${trCur===c?'background:#f5c451;color:#1a1405;border:1px solid #f5c451':'background:#0c0f18;color:#cfd6e4;border:1px solid #2a2f42'}">${c==='天幣'?'🪙':'💎'} ${c}</button>`).join('')}</div>
+ <label style="font-weight:800;display:block;margin-bottom:8px">轉帳金額 <span style="color:#8b93a7;font-weight:400;font-size:13px">（可用 ${bal(trCur)} ${trCur}）</span></label>
+ <div style="display:flex;align-items:center;gap:8px;background:#0c0f18;border:1px solid #2a2f42;border-radius:10px;padding:0 14px;margin-bottom:12px"><span style="color:#f5c451;font-weight:900">$</span><input id="tr_amt" type="number" min="1" placeholder="0" style="border:none;background:transparent;flex:1;padding:14px 0;font-size:17px"></div>
+ <input id="tr_note" placeholder="備註（可留空）" style="margin-bottom:18px">
+ <button class="goldbtn" style="width:100%;padding:16px;font-size:17px;border-radius:12px" onclick="const to=$('#tr_to');if(!to.value){alert('請先選收款對象');return;}const amt=Number($('#tr_amt').value);if(!amt||amt<=0){alert('請輸入轉帳金額');return;}if(amt>S.me.balance[trCur]){alert('餘額不足，你只有 '+S.me.balance[trCur]+' '+trCur);return;}if(confirm('確定轉給「'+to.options[to.selectedIndex].textContent+'」'+amt+' '+trCur+'？送出後無法撤回'))act(async()=>{await api('/api/transfer',{toId:to.value,currency:trCur,amount:amt,note:$('#tr_note').value});alert('轉帳完成');})">確認送出</button>
+ <p style="text-align:center;color:#8b93a7;font-size:13px;margin:14px 0 0">⚠️ 請確認對象與金額，轉帳後無法撤回</p>`
+ :'<p style="text-align:center;color:#8b93a7">目前沒有其他已核准的成員可以收款。等成員申請、會長審核通過後，就能轉帳給他。</p>'}
+ </div>`;
 }
 function requestPage(kind){
  if(!S.me)return login();
@@ -691,7 +704,7 @@ async function submitModal(){
  if(M.mode==='fixed'&&!(Number(body.priceTian)>0)&&!(Number(body.priceYuan)>0)){alert('固定金額請填價格（天幣或元寶至少填一個）');return;}
  if(M.location==='given'&&!body.locationName){alert('請填道具給了誰');return;}
  try{await api('/api/auction/save',body);closeModal();
-  auctionFilter=body.timing==='stock'?'inventory':'open';tab='auction';await load();
+  auctionFilter=body.timing==='stock'?'inventory':'open';tab='home';await load();
   alert(body.timing==='stock'?'已入庫，之後可在「目前庫存」開標':'開單完成');}
  catch(e){alert(e.message);}
 }
@@ -732,7 +745,7 @@ function openQuick(){
 }
 async function quickSend(id){
  try{const d=await api('/api/auction/quick',{id});closeModal();
-  auctionFilter=d.stock?'inventory':'open';tab='auction';await load();alert('快速開單完成');}
+  auctionFilter=d.stock?'inventory':'open';tab='home';await load();alert('快速開單完成');}
  catch(e){alert(e.message);}
 }
 let B=null;
