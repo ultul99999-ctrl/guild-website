@@ -342,7 +342,7 @@ function publicState(me, guild) {
     ledger: db.ledger.filter(l => canSee(me, 'memberAccounts') || l.memberId === me.id).map(l => ({ ...l, memberName: nameOf(l.memberId) })),
     history: canSee(me, 'operationLog') ? db.history : [],
     announcements: db.announcements,
-    requests: db.requests.filter(r => canSee(me, 'review') || r.userId === me.id).map(r => ({ ...r, userName: nameOf(r.userId) })),
+    requests: db.requests.filter(r => canSee(me, 'review') || r.userId === me.id || r.reviewerId === me.id).map(r => ({ ...r, userName: nameOf(r.userId), reviewerName: r.reviewerId ? nameOf(r.reviewerId) : '' })),
     listings: db.listings.map(l => ({ ...l, sellerName: nameOf(l.sellerId), buyerName: l.buyerId ? nameOf(l.buyerId) : null })),
     itemPrices: db.itemPrices,
     items: logged ? db.items : [],
@@ -609,9 +609,13 @@ const server = http.createServer(async (req, res) => {
       const amount = posInt(b.amount);
       if (!CUR.includes(b.currency) || !amount) return err(res, '請選擇幣別並填正確金額');
       if (kind === 'withdraw' && me.balance[b.currency] < amount) return err(res, `餘額不足，你只有 ${me.balance[b.currency]} ${b.currency}`);
-      db.requests.unshift({ id: id(), userId: me.id, kind, currency: b.currency, amount, note: b.note || '', status: 'pending', createdAt: now() });
-      log(`${me.gameName} 申請${kind === 'withdraw' ? '領取分紅' : '入帳'} ${amount} ${b.currency}，待審核。`, me.gameName); save();
-      return send(res, 200, { ok: true, message: '申請已送出，等會長審核。' });
+      let reviewer = null;
+      if (b.reviewerId) { reviewer = userById(b.reviewerId); if (!reviewer || reviewer.status !== 'approved' || !['admin', 'cadre'].includes(reviewer.role)) return err(res, '審核者必須是幹部或會長'); }
+      const frozen = kind === 'withdraw';
+      if (frozen) adjust(me.id, b.currency, -amount);
+      db.requests.unshift({ id: id(), userId: me.id, kind, currency: b.currency, amount, note: b.note || '', status: 'pending', createdAt: now(), reviewerId: reviewer ? reviewer.id : '', frozen });
+      log(`${me.gameName} 申請${kind === 'withdraw' ? '領取分紅' : '入帳'} ${amount} ${b.currency}${reviewer ? '，審核者 ' + reviewer.gameName : ''}，待審核${frozen ? '（金額已凍結）' : ''}。`, me.gameName); save();
+      return send(res, 200, { ok: true, message: reviewer ? `申請已送出，等 ${reviewer.gameName} 審核。` : '申請已送出，等會長審核。' });
     }
     // 個人設置：改遊戲名稱、改密碼
     if (p === '/api/profile/save') {
@@ -624,20 +628,21 @@ const server = http.createServer(async (req, res) => {
       log(`${me.gameName} 更新個人設置。`, me.gameName); save();
       return send(res, 200, { ok: true });
     }
-    // 個人掛賣區：上架／下架／購買
+    // 個人掛賣區：上架（固定價／競標）／下架／購買／出價／賣家確認
     if (p === '/api/listing/save') {
       if (featureOff(res, 'market')) return;
       if (b.id) {
         const l = db.listings.find(x => x.id === b.id);
         if (!l) return err(res, '找不到掛賣物品');
         if (l.sellerId !== me.id && !isAdmin(me)) return err(res, '只能下架自己的掛賣');
-        if (l.status !== 'open') return err(res, '這件已經賣出或下架');
+        if (l.status !== 'open') return err(res, '這件正在交易確認中或已賣出，不能下架');
         l.status = 'cancelled'; log(`${me.gameName} 下架掛賣「${l.item}」。`, me.gameName);
       } else {
         const price = posInt(b.price);
-        if (!b.item || !CUR.includes(b.currency) || !price) return err(res, '請填物品名稱、幣別和價格');
-        db.listings.unshift({ id: id(), sellerId: me.id, item: String(b.item).slice(0, 60), currency: b.currency, price, note: b.note || '', status: 'open', buyerId: null, createdAt: now() });
-        log(`${me.gameName} 掛賣「${b.item}」，售價 ${price} ${b.currency}。`, me.gameName);
+        const mode = b.mode === 'bid' ? 'bid' : 'fixed';
+        if (!b.item || !CUR.includes(b.currency) || !price) return err(res, mode === 'bid' ? '請填物品名稱、幣別和起標價' : '請填物品名稱、幣別和價格');
+        db.listings.unshift({ id: id(), sellerId: me.id, item: String(b.item).slice(0, 60), currency: b.currency, price, mode, bids: [], note: b.note || '', status: 'open', buyerId: null, createdAt: now() });
+        log(`${me.gameName} 掛賣「${b.item}」（${mode === 'bid' ? '競標，起標價' : '固定價'} ${price} ${b.currency}）。`, me.gameName);
       }
       save(); return send(res, 200, { ok: true });
     }
@@ -645,14 +650,60 @@ const server = http.createServer(async (req, res) => {
       if (featureOff(res, 'market')) return;
       const l = db.listings.find(x => x.id === b.id);
       if (!l || l.status !== 'open') return err(res, '這件已經賣出或下架');
+      if ((l.mode || 'fixed') !== 'fixed') return err(res, '這件是競標掛單，請出價');
       if (l.sellerId === me.id) return err(res, '不能買自己的掛賣');
       if (me.balance[l.currency] < l.price) return err(res, `餘額不足，你只有 ${me.balance[l.currency]} ${l.currency}`);
-      adjust(me.id, l.currency, -l.price); adjust(l.sellerId, l.currency, l.price);
-      addLedger(me.id, l.currency, -l.price, '掛賣購買', l.item);
-      addLedger(l.sellerId, l.currency, l.price, '掛賣售出', l.item);
-      l.status = 'sold'; l.buyerId = me.id; l.soldAt = now();
-      log(`${me.gameName} 向 ${nameOf(l.sellerId)} 買下「${l.item}」，${l.price} ${l.currency}。`, me.gameName); save();
-      return send(res, 200, { ok: true });
+      adjust(me.id, l.currency, -l.price);
+      l.status = 'pending'; l.buyerId = me.id; l.dealPrice = l.price; l.pendingAt = now();
+      log(`${me.gameName} 買下 ${nameOf(l.sellerId)} 的「${l.item}」${l.price} ${l.currency}，金額凍結，待賣家確認。`, me.gameName); save();
+      return send(res, 200, { ok: true, message: '已買下，金額凍結中，等賣家確認後完成交易。' });
+    }
+    if (p === '/api/listing/bid') {
+      if (featureOff(res, 'market')) return;
+      const l = db.listings.find(x => x.id === b.id);
+      const amount = posInt(b.amount);
+      if (!l || l.status !== 'open' || (l.mode || 'fixed') !== 'bid') return err(res, '這件不是競標中的掛單');
+      if (l.sellerId === me.id) return err(res, '不能標自己的掛賣');
+      const highest = (l.bids || []).reduce((m, x) => Math.max(m, x.amount), 0);
+      if (!amount || amount <= Math.max(highest, l.price - 1)) return err(res, highest ? `出價要高於目前最高價 ${highest} ${l.currency}` : `出價至少要 ${l.price} ${l.currency}（起標價）`);
+      if (me.balance[l.currency] < amount) return err(res, `餘額不足，你只有 ${me.balance[l.currency]} ${l.currency}`);
+      l.bids = (l.bids || []).filter(x => x.userId !== me.id);
+      l.bids.push({ userId: me.id, name: me.gameName, amount, at: now() });
+      log(`${me.gameName} 對「${l.item}」出價 ${amount} ${l.currency}。`, me.gameName); save();
+      return send(res, 200, { ok: true, message: '出價完成，等賣家接受。' });
+    }
+    if (p === '/api/listing/accept') {
+      if (featureOff(res, 'market')) return;
+      const l = db.listings.find(x => x.id === b.id);
+      if (!l || l.status !== 'open' || (l.mode || 'fixed') !== 'bid') return err(res, '這件不是競標中的掛單');
+      if (l.sellerId !== me.id && !isAdmin(me)) return err(res, '只有賣家可以接受出價');
+      const bid = (l.bids || []).find(x => x.userId === b.userId);
+      if (!bid) return err(res, '找不到這筆出價');
+      const buyer = userById(bid.userId);
+      if (!buyer || buyer.balance[l.currency] < bid.amount) return err(res, '出價者餘額不足，無法成交');
+      adjust(buyer.id, l.currency, -bid.amount);
+      l.status = 'pending'; l.buyerId = buyer.id; l.dealPrice = bid.amount; l.pendingAt = now();
+      log(`${me.gameName} 接受 ${buyer.gameName} 對「${l.item}」的出價 ${bid.amount} ${l.currency}，金額凍結，待賣家確認交付。`, me.gameName); save();
+      return send(res, 200, { ok: true, message: '已接受出價，金額凍結中，交付後請按確認完成。' });
+    }
+    if (p === '/api/listing/confirm') {
+      if (featureOff(res, 'market')) return;
+      const l = db.listings.find(x => x.id === b.id);
+      if (!l || l.status !== 'pending') return err(res, '這件不在待確認狀態');
+      if (l.sellerId !== me.id && !isAdmin(me)) return err(res, '只有賣家可以確認這筆交易');
+      const price = l.dealPrice || l.price;
+      if (b.approve) {
+        adjust(l.sellerId, l.currency, price);
+        addLedger(l.buyerId, l.currency, -price, '掛賣購買', l.item);
+        addLedger(l.sellerId, l.currency, price, '掛賣售出', l.item);
+        l.status = 'sold'; l.soldAt = now();
+        log(`${me.gameName} 確認交付「${l.item}」給 ${nameOf(l.buyerId)}，${price} ${l.currency} 已撥給賣家，交易完成。`, me.gameName);
+      } else {
+        adjust(l.buyerId, l.currency, price);
+        log(`${me.gameName} 取消「${l.item}」的交易，${price} ${l.currency} 已退回 ${nameOf(l.buyerId)}。`, me.gameName);
+        l.status = 'open'; l.buyerId = null; l.dealPrice = null;
+      }
+      save(); return send(res, 200, { ok: true });
     }
 
     // ---- 競標 ----
@@ -920,6 +971,30 @@ const server = http.createServer(async (req, res) => {
       db.drops = db.drops.filter(x => x.id !== b.id);
       log(`${me.gameName} 刪除庫存「${d.item}」。`, me.gameName); save(); return send(res, 200, { ok: true });
     }
+    // 領取／入帳審核
+    if (p === '/api/request/review') {
+      const r = db.requests.find(x => x.id === b.id);
+      if (!r || r.status !== 'pending') return err(res, '申請不存在或已審核');
+      const u = userById(r.userId);
+      if (!u) return err(res, '找不到申請成員');
+      if (!isAdmin(me) && !(me.role === 'cadre' && r.reviewerId === me.id)) return err(res, '只有會長或被指定的幹部可以審核這筆申請');
+      if (b.approve) {
+        if (r.kind === 'withdraw') {
+          if (!r.frozen) {
+            if (u.balance[r.currency] < r.amount) return err(res, `${u.gameName} 餘額不足，無法核准領取`);
+            adjust(u.id, r.currency, -r.amount);
+          }
+          addLedger(u.id, r.currency, -r.amount, '領取分紅', r.note);
+        } else {
+          adjust(u.id, r.currency, r.amount);
+          addLedger(u.id, r.currency, r.amount, '申請入帳', r.note);
+        }
+        r.status = 'approved';
+      } else { r.status = 'rejected'; if (r.frozen) adjust(u.id, r.currency, r.amount); }
+      r.reviewedBy = me.id; r.reviewedAt = now();
+      log(`${me.gameName} ${b.approve ? '通過' : '拒絕'} ${u.gameName} 的${r.kind === 'withdraw' ? '領取分紅' : '入帳'}申請 ${r.amount} ${r.currency}。`, me.gameName);
+      save(); return send(res, 200, { ok: true });
+    }
     // ---- 以下只有最高管理員 ----
     if (!isAdmin(me)) return err(res, '只有最高管理員（會長）可以做這個操作');
 
@@ -928,27 +1003,6 @@ const server = http.createServer(async (req, res) => {
       const u = userById(b.id); if (!u) return err(res, '找不到成員');
       u.status = b.approve ? 'approved' : 'rejected';
       log(`會長${b.approve ? '通過' : '拒絕'} ${u.gameName} 的申請。`, me.gameName); save(); return send(res, 200, { ok: true });
-    }
-    // 領取／入帳審核
-    if (p === '/api/request/review') {
-      const r = db.requests.find(x => x.id === b.id);
-      if (!r || r.status !== 'pending') return err(res, '申請不存在或已審核');
-      const u = userById(r.userId);
-      if (!u) return err(res, '找不到申請成員');
-      if (b.approve) {
-        if (r.kind === 'withdraw') {
-          if (u.balance[r.currency] < r.amount) return err(res, `${u.gameName} 餘額不足，無法核准領取`);
-          adjust(u.id, r.currency, -r.amount);
-          addLedger(u.id, r.currency, -r.amount, '領取分紅', r.note);
-        } else {
-          adjust(u.id, r.currency, r.amount);
-          addLedger(u.id, r.currency, r.amount, '申請入帳', r.note);
-        }
-        r.status = 'approved';
-      } else r.status = 'rejected';
-      r.reviewedBy = me.id; r.reviewedAt = now();
-      log(`會長${b.approve ? '通過' : '拒絕'} ${u.gameName} 的${r.kind === 'withdraw' ? '領取分紅' : '入帳'}申請 ${r.amount} ${r.currency}。`, me.gameName);
-      save(); return send(res, 200, { ok: true });
     }
     // 成員管理／權限管理／成員帳戶
     if (p === '/api/member/save') {
