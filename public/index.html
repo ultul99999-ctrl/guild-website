@@ -56,6 +56,13 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 .authfoot .sep{color:#3d4658}
 .infotext{line-height:1.9;color:#e8e0c8;font-size:16px}
 .infotext p{margin:10px 0}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;justify-content:center;margin-top:14px}
+.flowstep{flex:1 1 130px;max-width:165px;background:linear-gradient(180deg,#23202e,#17161f);border:1px solid #4a3f2a;border-radius:14px;padding:14px 10px;text-align:center;line-height:1.55}
+.flowstep .ic{font-size:28px;line-height:1.2}
+.flowstep .no{display:inline-block;background:#ffd75e;color:#1a1405;font-weight:900;border-radius:999px;padding:1px 10px;font-size:13px;margin:6px 0}
+.flowstep .tx{font-size:15px;font-weight:700}
+.flowarrow{align-self:center;color:#ffd75e;font-weight:900;font-size:20px}
+@media(max-width:640px){.flow{flex-direction:column;align-items:center}.flowstep{width:100%;max-width:320px;flex:none}.flowarrow{transform:rotate(90deg)}}
 .authcard{background:linear-gradient(180deg,#191a24,#101118);border:1px solid #35324a;border-radius:24px;padding:38px 34px 30px;box-shadow:0 24px 60px #000c}
 .authgem{text-align:center}.authgem svg{width:42px;height:42px}
 .authtitle{text-align:center;font-size:32px;font-weight:900;margin:8px 0 2px;color:#fff;text-shadow:0 0 16px #e8b93c66}
@@ -411,7 +418,7 @@ const guildOptions=()=> (S.guilds&&S.guilds.length?S.guilds:[{id:S.guildId||'mai
   .map(g=>`<option value="${esc(g.id)}" ${g.id===selGuild?'selected':''}>${esc(g.name)}</option>`).join('');
 function curGuild(){const list=S.guilds||[];return list.find(g=>g.id===selGuild)||list[0]||{id:'main',name:S.guild.name,hasAdmin:S.hasAdmin};}
 const INFO={
- usage:['核心用法','<p>1. 會長點「建立血盟」，填血盟名稱和會長帳號，建立自己的公會空間。</p><p>2. 成員點「申請加入血盟」，選血盟、填遊戲名稱和帳號密碼送出。</p><p>3. 會長在「人員審核」通過申請，成員就能登入。</p><p>4. 幹部開單上架寶物，成員出價競標，結標後自動分紅到參與成員帳戶。</p>'],
+ usage:['+1 流程／競標流程','<p style="text-align:center;color:#a99f83">從打王噴寶到分紅，照這個流程走就對了。</p><div class="flow"><div class="flowstep"><div class="ic">⚔️</div><div class="no">第 1 步</div><div class="tx">集體打 BOSS</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎁</div><div class="no">第 2 步</div><div class="tx">噴寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">📋</div><div class="no">第 3 步</div><div class="tx">獲得寶物的人開單，物品繳交至會計或倉庫身上</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">➕</div><div class="no">第 4 步</div><div class="tx">參與打王的去點選「+1」</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🧾</div><div class="no">第 5 步</div><div class="tx">結單</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎯</div><div class="no">第 6 步</div><div class="tx">進入競標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏆</div><div class="no">第 7 步</div><div class="tx">玩家標到物品</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">💰</div><div class="no">第 8 步</div><div class="tx">倉庫與得標玩家索取帳款並給寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏁</div><div class="no">第 9 步</div><div class="tx">此單結標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🪙</div><div class="no">第 10 步</div><div class="tx">系統分配公積金與分紅</div></div></div>'],
  features:['功能說明','<p>競標大廳：開單、快速開單、道具與首領管理、競標／固定金額、待結算與待繳交追蹤。</p><p>個人功能：轉帳、申請領取分紅、申請入帳、個人掛賣、個人帳戶、道具走勢、出席率。</p><p>管理功能：人員／領取／入帳審核、成員與權限管理、基金分配、物品定價、掉寶與首領追蹤、操作日誌。</p>'],
  contact:['聯絡我們','<p>使用上有問題，請先找自己血盟的會長協助。</p><p>「沒有坎可以過」公會請聯絡會長：坎離。</p><p>忘記密碼也請找會長在「成員管理」幫你重設。</p>'],
  pricing:['收費方式','<p>目前為免費測試期間，暫不收費。</p><p>正式收費方式如有調整，會另行公告，不會未經同意自動扣款。</p>'],
