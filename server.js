@@ -185,7 +185,7 @@ function dropSessions(guildId, userId) {
 }
 const isAdmin = u => u && u.role === 'admin';
 const isCadre = u => u && (u.role === 'admin' || u.role === 'cadre');
-const EXPIRED_MSG = '此血盟已到期停用，請聯絡坎離續費（一個月 300 元）';
+const EXPIRED_MSG = '此血盟已到期停用，請聯絡坎離延長使用期限。目前免費使用，正式收費時會提前公告。';
 const guildExpired = g => !!g && g.id !== 'main' && (!!g.suspended || (!!g.expiresAt && Date.parse(g.expiresAt) <= Date.now()));
 const guildDaysLeft = g => (!g || g.id === 'main' || !g.expiresAt) ? null : Math.ceil((Date.parse(g.expiresAt) - Date.now()) / 864e5);
 const guildStatus = g => g.id === 'main' ? '永不到期' : guildExpired(g) ? '已停用' : (guildDaysLeft(g) !== null && guildDaysLeft(g) <= 3 ? '即將到期' : '正常');
@@ -325,12 +325,12 @@ const server = http.createServer(async (req, res) => {
       if (!gameName || !b.username || !b.password || b.password.length < 6) return err(res, '請填會長遊戲名稱、帳號，密碼至少 6 個字');
       if (root.guilds.some(g => g.guild.name === name)) return err(res, '這個血盟名稱已被使用，請換一個');
       const g = defaultGuild(name, gameName);
-      g.expiresAt = new Date(Date.now() + 7 * 864e5).toISOString(); // 免費試用 7 天
+      g.expiresAt = new Date(Date.now() + 7 * 864e5).toISOString(); // 目前免費使用，使用期限 7 天
       const u = { id: id(), gameName, username: b.username, role: 'admin', status: 'approved', balance: { '天幣': 0, '元寶': 0 }, createdAt: now() };
       setPw(u, b.password); g.users.push(u);
       root.guilds.push(g); db = g;
-      log(`血盟「${name}」建立，會長 ${gameName} 是最高管理員，免費試用 7 天（到期日 ${g.expiresAt.slice(0, 10)}）。`, gameName);
-      return makeSession(res, g, u, { message: `血盟「${name}」建立完成，你是會長／最高管理員。免費試用 7 天，到期後一個月 300 元，請聯絡坎離續費。` });
+      log(`血盟「${name}」建立，會長 ${gameName} 是最高管理員，目前免費使用，使用期限 7 天（到期日 ${g.expiresAt.slice(0, 10)}）。`, gameName);
+      return makeSession(res, g, u, { message: `血盟「${name}」建立完成，你是會長／最高管理員。目前免費使用，正式收費時會提前公告；使用期限先設定 7 天，到期前請聯絡坎離延長。` });
     }
     if (p === '/api/login') {
       const g = b.guildId ? guildById(b.guildId) : mainGuild();
