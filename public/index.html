@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Flame Core｜公會帳務</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%271%27%20x2%3D%270%27%20y2%3D%270%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff3d00%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23ff9100%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23ffc400%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%230a0a0c%27%2F%3E%3Cpath%20fill%3D%27url%28%23g%29%27%20d%3D%27M32%203c6%2012%2018%2018%2018%2033a18%2018%200%201%201-36%200c0-10%206-16%2010-24%202%206%204%208%206%2010-1-8%200-14%202-19z%27%2F%3E%3Cpath%20fill%3D%27%23ffe082%27%20d%3D%27M32%2030c4%206%208%209%208%2015a8%208%200%201%201-16%200c0-6%204-9%208-15z%27%2F%3E%3C%2Fsvg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%271%27%20x2%3D%270%27%20y2%3D%270%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff3d00%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23ff9100%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23ffc400%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%230a0a0c%27%2F%3E%3Cpath%20fill%3D%27url%28%23g%29%27%20d%3D%27M32%203c6%2012%2018%2018%2018%2033a18%2018%200%201%201-36%200c0-10%206-16%2010-24%202%206%204%208%206%2010-1-8%200-14%202-19z%27%2F%3E%3Cpath%20fill%3D%27%23ffe082%27%20d%3D%27M32%2030c4%206%208%209%208%2015a8%208%200%201%201-16%200c0-6%204-9%208-15z%27%2F%3E%3C%2Fsvg%3E">
 <style>
 *{box-sizing:border-box}body{font-family:"Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(1200px 600px at 80% -10%,#2a2110 0,#0a0a0c 55%);background-color:#0a0a0c;color:#f2ead8;margin:0}
 .layout{display:flex;min-height:100vh}
@@ -190,12 +192,12 @@ function goSec(k,id){tab=k;document.querySelector('#sidebar').classList.remove('
 function go(k){if(k==='logout'){act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;document.querySelector('#sidebar').classList.remove('open');render();}
 function render(){nav();if(!S.me){login();return;}({home,auction,market,account,members,ledger,review,manage,history,login,transfer:transferPage,withdraw:()=>requestPage('withdraw'),deposit:()=>requestPage('deposit'),trend:trendPage,settings:settingsPage,attendance:attendancePage,pricing:pricingPage,drops:dropsPage,bosses:bossesPage,super:superPage}[tab]||home)();}
 function superPage(){
- if(!S.isSuperAdmin){$('#app').innerHTML='<div class="card">只有總管理員（主血盟最高管理員）可以進總管理後台。</div>';return;}
+ if(!S.isSuperAdmin){$('#app').innerHTML='<div class="card">只有總管理員（第一個建立的血盟最高管理員）可以進總管理後台。</div>';return;}
  const list=S.superGuilds||[];
  const stCls=st=>st==='已停用'?'st-off':st==='即將到期'?'st-warn':'st-ok';
  let h='<h2>👑 總管理後台</h2><p class="muted">所有血盟的到期與停用管理。目前免費使用；到期沒延長會自動停用，資料保留，啟用後馬上恢復。</p>';
  h+='<div class="card"><table><tr><th>血盟</th><th>會長</th><th>成員數</th><th>到期日</th><th>狀態</th><th>操作</th></tr>';
- h+=list.map(g=>`<tr><td><b>${esc(g.name)}</b>${g.isMain?' <span class="tag">主血盟</span>':''}</td><td>${esc(g.leader)}</td><td>${g.memberCount} 人${g.pendingCount?`<div class="muted">待審核 ${g.pendingCount}</div>`:''}</td>
+ h+=list.map(g=>`<tr><td><b>${esc(g.name)}</b>${g.isMain?' <span class="tag">總管理</span>':''}</td><td>${esc(g.leader)}</td><td>${g.memberCount} 人${g.pendingCount?`<div class="muted">待審核 ${g.pendingCount}</div>`:''}</td>
  <td>${g.isMain?'永不到期':dt(g.expiresAt)+(g.daysLeft!==null&&g.daysLeft!==undefined?`<div class="muted">${g.daysLeft>0?'剩 '+g.daysLeft+' 天':'已過期 '+(-g.daysLeft)+' 天'}</div>`:'')}</td>
  <td class="${stCls(g.status)}">${esc(g.status)}${g.suspended&&g.status==='已停用'?'<div class="muted">手動停用</div>':''}</td>
  <td>${g.isMain?'<span class="muted">—</span>':`<div class="row" style="gap:6px">
@@ -220,11 +222,6 @@ function home(){
  let h=`<h2 style="font-size:32px">${esc(S.guild.name)} 公會大廳</h2>`;
  if(S.expiresAt&&S.daysLeft!==null&&S.daysLeft!==undefined&&S.daysLeft<=3&&S.daysLeft>0)h+=`<div class="warnbar">⚠️ 血盟即將到期，剩 ${S.daysLeft} 天（到期日 ${dt(S.expiresAt)}），請聯絡坎離延長使用期限，到期後將無法登入。目前免費使用，正式收費時會提前公告。</div>`;
  else if(S.expiresAt)h+=`<p class="muted">血盟到期日：${dt(S.expiresAt)}（剩 ${S.daysLeft} 天）</p>`;
- if(!S.hasAdmin)h+=`<div class="card"><span class="goldtag">第一次使用</span><h3 style="margin-top:10px">建立最高管理員帳號</h3>
- <input id="a_game" value="坎離" placeholder="遊戲名稱"><input id="a_user" value="坎離" placeholder="帳號">
- <input id="a_pw" type="password" placeholder="設定密碼（至少 6 個字，不要跟其他網站一樣）">
- <input id="a_code" type="password" placeholder="管理員建立碼（只有會長知道，不要給成員）">
- <button onclick="act(async()=>{await api('/api/setup-admin',{gameName:$('#a_game').value,username:$('#a_user').value,password:$('#a_pw').value,setupCode:$('#a_code').value});alert('管理員帳號建立完成，請登入');tab='login';})">建立我的管理員帳號</button></div>`;
  h+=`<div class="card"><span class="goldtag">最新動態</span>
  ${S.announcements.length?S.announcements.map(a=>`<h3 style="margin-top:14px">📢 ${esc(a.title)}</h3><p>${esc(a.body)}</p><div class="muted">${dt(a.at)}</div>
  ${isAdmin()?`<button class="danger small" onclick="act(()=>api('/api/announcement/delete',{id:'${a.id}'}))">刪除公告</button>`:''}`).join('')
@@ -457,9 +454,9 @@ function history(){
  $('#app').innerHTML=h;
 }
 let loginMode='login',selGuild='';
-const guildOptions=()=> (S.guilds&&S.guilds.length?S.guilds:[{id:S.guildId||'main',name:S.guild.name,hasAdmin:S.hasAdmin}])
+const guildOptions=()=> (S.guilds||[])
   .map(g=>`<option value="${esc(g.id)}" ${g.id===selGuild?'selected':''}>${esc(g.name)}</option>`).join('');
-function curGuild(){const list=S.guilds||[];return list.find(g=>g.id===selGuild)||list[0]||{id:'main',name:S.guild.name,hasAdmin:S.hasAdmin};}
+function curGuild(){const list=S.guilds||[];return list.find(g=>g.id===selGuild)||list[0]||null;}
 const INFO={
  usage:['+1 流程／競標流程','<p style="text-align:center;color:#a99f83">從打王噴寶到分紅，照這個流程走就對了。</p><div class="flow"><div class="flowstep"><div class="ic">⚔️</div><div class="no">第 1 步</div><div class="tx">集體打 BOSS</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎁</div><div class="no">第 2 步</div><div class="tx">噴寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">📋</div><div class="no">第 3 步</div><div class="tx">獲得寶物的人開單，物品繳交至會計或倉庫身上</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">➕</div><div class="no">第 4 步</div><div class="tx">參與打王的去點選「+1」</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🧾</div><div class="no">第 5 步</div><div class="tx">結單</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎯</div><div class="no">第 6 步</div><div class="tx">進入競標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏆</div><div class="no">第 7 步</div><div class="tx">玩家標到物品</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">💰</div><div class="no">第 8 步</div><div class="tx">倉庫與得標玩家索取帳款並給寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏁</div><div class="no">第 9 步</div><div class="tx">此單結標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🪙</div><div class="no">第 10 步</div><div class="tx">系統分配公積金與分紅</div></div></div>'],
  features:['功能說明','<p>競標大廳：開單、快速開單、道具與首領管理、競標／固定金額、待結算與待繳交追蹤。</p><p>個人功能：轉帳、申請領取分紅、申請入帳、個人掛賣、個人帳戶、道具走勢、出席率。</p><p>管理功能：人員／領取／入帳審核、成員與權限管理、基金分配、物品定價、掉寶與首領追蹤、操作日誌。</p>'],
@@ -479,7 +476,7 @@ function authShell(inner){
  <div class="authfoot">${foot}</div>`;
 }
 function login(){
- if(!selGuild)selGuild=(S.guilds&&S.guilds[0]&&S.guilds[0].id)||S.guildId||'main';
+ if(!selGuild)selGuild=(S.guilds&&S.guilds[0]&&S.guilds[0].id)||'';
  const g=curGuild();
  const links=`<div class="authlinks"><button onclick="loginMode='register';render()">申請加入血盟</button>
  <button onclick="loginMode='create';render()">建立血盟</button>
@@ -492,8 +489,7 @@ function login(){
   <input id="li_pw" type="password" placeholder="密碼" autocomplete="current-password"
    onkeydown="if(event.key==='Enter')document.querySelector('#li_btn').click()">
   <button id="li_btn" class="authbtn" onclick="act(async()=>{await api('/api/login',{guildId:$('#li_guild').value,username:$('#li_user').value,password:$('#li_pw').value});tab='home';})">登入系統</button>
-  ${g&&!g.hasAdmin?`<p class="authnote">「${esc(g.name)}」還沒有最高管理員。會長本人請點下方建立（需要管理員建立碼）。</p>
-  <button class="backlink" onclick="loginMode='setup';render()">會長建立最高管理員帳號 →</button>`:''}
+  ${!(S.guilds&&S.guilds.length)?`<p class="authnote">目前還沒有任何血盟，請點下方「建立血盟」，第一個建立的人就是該血盟最高管理員。</p>`:''}
   ${links}`;
  }else if(loginMode==='register'){
   inner=`<h3 style="text-align:center;margin-top:0">申請加入血盟</h3>
@@ -509,19 +505,12 @@ function login(){
   <input id="c_user" placeholder="會長帳號" autocomplete="username">
   <input id="c_pw" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）" autocomplete="new-password">
   <button class="authbtn" onclick="act(async()=>{const d=await api('/api/guild/create',{guildName:$('#c_guild').value,gameName:$('#c_game').value,username:$('#c_user').value,password:$('#c_pw').value});alert(d.message);selGuild=d.guildId;loginMode='login';tab='home';})">建立血盟並登入</button>
-  <p class="authnote">建立後你就是這個血盟的會長／最高管理員，有自己獨立的成員、競標和金庫。目前免費使用，正式收費時會提前公告。使用期限先設定 7 天，到期前請聯絡坎離延長。成員用「申請加入血盟」選你的血盟申請，你審核通過他們就能進來。</p>
+  <p class="authnote">建立後你就是這個血盟的會長／最高管理員，有自己獨立的成員、競標和金庫。目前免費使用，正式收費時會提前公告。使用期限先設定 7 天（第一個建立的血盟永不到期，建立者同時是總管理員），到期前請聯絡坎離延長。成員用「申請加入血盟」選你的血盟申請，你審核通過他們就能進來。</p>
   <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
  }else if(loginMode==='forgot'){
   inner=`<h3 style="text-align:center;margin-top:0">忘記密碼</h3>
   <p class="authnote">請找你自己血盟的會長幫你重設密碼：會長登入後到「成員管理」，在你的名字旁邊按「重設密碼」設定新密碼，你再用新密碼登入。</p>
   <p class="authnote">如果是會長本人忘記密碼，請聯絡網站管理者處理。</p>
-  <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
- }else{ // setup：主血盟建立最高管理員（建立碼保護）
-  inner=`<h3 style="text-align:center;margin-top:0">建立最高管理員</h3>
-  <input id="a_game" value="坎離" placeholder="遊戲名稱"><input id="a_user" value="坎離" placeholder="帳號">
-  <input id="a_pw" type="password" placeholder="設定密碼（至少 6 個字）">
-  <input id="a_code" type="password" placeholder="管理員建立碼（只有會長知道，不要給成員）">
-  <button class="authbtn" onclick="act(async()=>{await api('/api/setup-admin',{guildId:'main',gameName:$('#a_game').value,username:$('#a_user').value,password:$('#a_pw').value,setupCode:$('#a_code').value});alert('管理員帳號建立完成，請登入');loginMode='login';})">建立最高管理員</button>
   <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
  }
  $('#app').innerHTML=authShell(inner);
