@@ -223,9 +223,12 @@ function home(){
  h+=`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="sectitle" style="flex:1">寶物分紅參與 <span class="muted">（共 ${S.auctions.filter(a=>a.status!=='closed').length} 件）</span></div>
  ${S.me?`${canDo('createAuction')?`<button class="alt" onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button>`:`<button class="alt" onclick="go('auction')">去競標</button>`}<button class="alt" onclick="openItems()">道具</button><button class="alt" onclick="openBosses()">首領</button>`
  :`<button class="alt" onclick="go('login')">登入後競標</button>`}</div>`;
- h+=`<div class="subnav">${[['open','🎯 競拍中'],['pending_settle','🏆 待結算'],['delivery','📦 待繳交'],['inventory','🎒 目前庫存']].map(([k,n])=>`<button class="${auctionFilter===k?'on':''}" onclick="auctionFilter='${k}';go('auction')">${n}</button>`).join('')}</div>`;
- h+=`<div class="sectitle">正在競拍 <span class="muted">共 ${open.length} 件競拍中道具</span></div>`;
- h+=open.length?open.map(auctionCard).join(''):'<div class="empty">目前沒有競拍中的道具</div>';
+ h+=`<div class="subnav">${[['open','🎯 競拍中'],['pending_settle','🏆 待結算'],['delivery','📦 待繳交'],['inventory','🎒 目前庫存']].map(([k,n])=>`<button class="${auctionFilter===k?'on':''}" onclick="auctionFilter='${k}';render()">${n}</button>`).join('')}</div>`;
+ const homeList=S.auctions.filter(a=>auctionFilter==='delivery'?a.delivery==='pending':a.status===auctionFilter);
+ const homeTitle={open:'正在競拍',pending_settle:'待結算',delivery:'待繳交',inventory:'目前庫存'}[auctionFilter]||'正在競拍';
+ h+=`<div class="sectitle">${homeTitle} <span class="muted">共 ${homeList.length} 件</span></div>`;
+ h+=homeList.length?homeList.map(auctionCard).join(''):'<div class="empty">這個分類目前沒有物品</div>';
+ if(auctionFilter==='inventory'){const inv=S.drops.filter(d=>d.status==='inventory');if(inv.length)h+=inv.map(d=>`<div class="card"><b>${esc(d.item)}</b> <span class="tag">掉寶庫存</span><div class="muted">${esc(d.location||'')}｜${esc(d.foundByName||'')}｜${dt(d.at)}${d.note?'｜'+esc(d.note):''}</div></div>`).join('');}
  if(canSee('guildSettings')&&!isAdmin())h+=`<div class="card" id="sec-guild"><h3>公會設置</h3><p>血盟名稱：${esc(S.guild.name)}</p><p>會長：${esc(S.guild.leader)}</p><p>遊戲：${esc(S.guild.game)}</p><p>預設匯率：1 元寶 = ${S.exchangeRate||100} 天幣</p><p class="muted">只有最高管理員可以更改。</p></div>`;
  if(isAdmin())h+=`<div class="card" id="sec-guild"><h3>新增公告／編輯公會資料</h3>
  <input id="an_t" placeholder="公告標題"><textarea id="an_b" placeholder="公告內容"></textarea>
