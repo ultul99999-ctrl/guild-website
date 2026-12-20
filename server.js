@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 const CUR = ['天幣', '元寶'];
+const FEATURES = ['transfer', 'withdraw', 'deposit', 'market', 'trend', 'attendance', 'pricing', 'drops', 'fund'];
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 
@@ -15,11 +16,23 @@ function defaultDb() {
   return {
     guild: { name: '沒有坎可以過', leader: '坎離', game: '天堂經典服' },
     vault: { '天幣': 0, '元寶': 0 },
-    users: [], auctions: [], ledger: [], history: [], announcements: [], sessions: {}
+    users: [], auctions: [], ledger: [], history: [], announcements: [], sessions: {},
+    requests: [], listings: [], itemPrices: [], drops: [], attendance: [],
+    features: Object.fromEntries(FEATURES.map(f => [f, true]))
   };
 }
+// 相容舊 data.json：缺的欄位補預設，不動既有帳號資料
+function normalize() {
+  const d = defaultDb();
+  for (const k of Object.keys(d)) if (db[k] === undefined) db[k] = d[k];
+  db.guild = { ...d.guild, ...db.guild };
+  CUR.forEach(c => { if (typeof db.vault[c] !== 'number') db.vault[c] = 0; });
+  db.features = { ...d.features, ...(db.features || {}) };
+  db.users.forEach(u => { u.balance = u.balance || {}; CUR.forEach(c => { if (typeof u.balance[c] !== 'number') u.balance[c] = 0; }); });
+  db.auctions.forEach(a => { a.bids = a.bids || []; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; });
+}
 function load() {
-  try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
+  try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); normalize(); }
   catch { db = defaultDb(); save(); }
 }
 function save() {
@@ -36,7 +49,7 @@ function checkPw(user, pw) {
   const s = Buffer.from(user.passHash, 'hex');
   return h.length === s.length && crypto.timingSafeEqual(h, s);
 }
-function log(text) { db.history.unshift({ id: id(), at: now(), text }); db.history = db.history.slice(0, 500); }
+function log(text, actor) { db.history.unshift({ id: id(), at: now(), text, actor: actor || '' }); db.history = db.history.slice(0, 1000); }
 function userById(uid) { return db.users.find(u => u.id === uid); }
 function nameOf(uid) { const u = userById(uid); return u ? u.gameName : (uid === 'vault' ? '公會金庫' : '未知成員'); }
 function addLedger(memberId, currency, amount, type, note) {
@@ -46,13 +59,14 @@ function adjust(memberId, currency, amount) {
   if (memberId === 'vault') db.vault[currency] += amount;
   else { const u = userById(memberId); if (u) u.balance[currency] += amount; }
 }
+const posInt = v => { const n = Math.floor(Number(v)); return n > 0 ? n : 0; };
 
-// 結標：得標者扣款，平均分紅，餘數進公會金庫
+// 結標：得標者扣款，平均分紅，餘數進公會金庫，得標物品進入待繳交
 function settle(a) {
-  if (a.status !== 'open') return;
+  if (a.status !== 'open' && a.status !== 'pending_settle') return;
   a.status = 'closed'; a.settledAt = now();
-  if (!a.highestBidderId) { log(`競標「${a.item}」無人出價，流標。`); return; }
-  a.winnerId = a.highestBidderId;
+  if (!a.highestBidderId) { a.delivery = 'none'; log(`競標「${a.item}」無人出價，流標。`); return; }
+  a.winnerId = a.highestBidderId; a.delivery = 'pending';
   const price = a.currentPrice, cur = a.currency;
   adjust(a.winnerId, cur, -price);
   addLedger(a.winnerId, cur, -price, '競標得標', a.item);
@@ -86,19 +100,48 @@ function currentUser(req) {
   const u = userById(s.userId);
   return u && u.status === 'approved' ? u : null;
 }
+const isAdmin = u => u && u.role === 'admin';
+const isCadre = u => u && (u.role === 'admin' || u.role === 'cadre');
+
+// 道具走勢：依已結標競標與已售出掛賣，整理每件物品的成交價格變化
+function priceTrend() {
+  const map = {};
+  const push = (item, currency, price, at, source) => {
+    const k = item + '|' + currency;
+    (map[k] = map[k] || { item, currency, points: [] }).points.push({ price, at, source });
+  };
+  db.auctions.filter(a => a.status === 'closed' && a.winnerId).forEach(a => push(a.item, a.currency, a.currentPrice, a.settledAt || a.createdAt, '競標'));
+  db.listings.filter(l => l.status === 'sold').forEach(l => push(l.item, l.currency, l.price, l.soldAt || l.createdAt, '掛賣'));
+  return Object.values(map).map(t => {
+    t.points.sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
+    const prices = t.points.map(p => p.price);
+    t.last = prices[prices.length - 1];
+    t.min = Math.min(...prices); t.max = Math.max(...prices);
+    t.avg = Math.round(prices.reduce((s, v) => s + v, 0) / prices.length);
+    t.change = prices.length > 1 ? prices[prices.length - 1] - prices[prices.length - 2] : 0;
+    return t;
+  }).sort((a, b) => a.item.localeCompare(b.item, 'zh-Hant'));
+}
+
 function publicState(me) {
   autoClose();
-  const logged = !!me;
+  const logged = !!me, admin = isAdmin(me), cadre = isCadre(me);
   return {
-    guild: db.guild, vault: db.vault, currencies: CUR,
+    guild: db.guild, vault: db.vault, currencies: CUR, features: db.features,
     hasAdmin: db.users.some(u => u.role === 'admin'),
     me: me ? { id: me.id, gameName: me.gameName, username: me.username, role: me.role, balance: me.balance } : null,
-    members: db.users.filter(u => u.status === 'approved' || (me && me.role === 'admin'))
-      .map(u => ({ id: u.id, gameName: u.gameName, username: me && me.role === 'admin' ? u.username : undefined, role: u.role, status: u.status, balance: logged ? u.balance : undefined })),
+    members: db.users.filter(u => u.status === 'approved' || admin)
+      .map(u => ({ id: u.id, gameName: u.gameName, username: admin ? u.username : undefined, role: u.role, status: u.status, balance: logged ? u.balance : undefined, createdAt: u.createdAt })),
     auctions: db.auctions.map(a => ({ ...a, highestBidderName: a.highestBidderId ? nameOf(a.highestBidderId) : null, winnerName: a.winnerId ? nameOf(a.winnerId) : null, bids: a.bids.map(b => ({ ...b, name: nameOf(b.userId) })) })),
     ledger: logged ? db.ledger.map(l => ({ ...l, memberName: nameOf(l.memberId) })) : [],
     history: logged ? db.history : [],
-    announcements: db.announcements
+    announcements: db.announcements,
+    requests: logged ? db.requests.filter(r => admin || r.userId === me.id).map(r => ({ ...r, userName: nameOf(r.userId) })) : [],
+    listings: db.listings.map(l => ({ ...l, sellerName: nameOf(l.sellerId), buyerName: l.buyerId ? nameOf(l.buyerId) : null })),
+    itemPrices: db.itemPrices,
+    drops: logged ? db.drops.map(d => ({ ...d, foundByName: d.foundById ? nameOf(d.foundById) : (d.foundByName || '') })) : [],
+    attendance: logged ? db.attendance.filter(a => cadre || a.userId === me.id).map(a => ({ ...a, userName: nameOf(a.userId) })) : [],
+    trend: logged && db.features.trend ? priceTrend() : []
   };
 }
 
@@ -113,8 +156,7 @@ function readBody(req) {
   });
 }
 const err = (res, msg) => send(res, 400, { error: msg });
-const isAdmin = u => u && u.role === 'admin';
-const isCadre = u => u && (u.role === 'admin' || u.role === 'cadre');
+const featureOff = (res, key) => db.features[key] === false ? (err(res, '這個功能目前被會長關閉'), true) : false;
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -134,14 +176,14 @@ const server = http.createServer(async (req, res) => {
       if (db.users.some(u => u.role === 'admin')) return err(res, '管理員帳號已建立');
       if (!b.username || !b.password || b.password.length < 6) return err(res, '請填帳號，密碼至少 6 個字');
       const u = { id: id(), gameName: b.gameName || '坎離', username: b.username, role: 'admin', status: 'approved', balance: { '天幣': 0, '元寶': 0 }, createdAt: now() };
-      setPw(u, b.password); db.users.push(u); log(`最高管理員 ${u.gameName} 建立帳號。`); save();
+      setPw(u, b.password); db.users.push(u); log(`最高管理員 ${u.gameName} 建立帳號。`, u.gameName); save();
       return send(res, 200, { ok: true });
     }
     if (p === '/api/register') {
       if (!b.gameName || !b.username || !b.password || b.password.length < 6) return err(res, '請填遊戲名稱、帳號，密碼至少 6 個字');
       if (db.users.some(u => u.username === b.username)) return err(res, '這個帳號已被使用');
       const u = { id: id(), gameName: b.gameName, username: b.username, role: 'member', status: 'pending', balance: { '天幣': 0, '元寶': 0 }, createdAt: now() };
-      setPw(u, b.password); db.users.push(u); log(`${u.gameName} 申請加入公會，待審核。`); save();
+      setPw(u, b.password); db.users.push(u); log(`${u.gameName} 申請加入公會，待審核。`, u.gameName); save();
       return send(res, 200, { ok: true, message: '申請已送出，請等會長審核通過後再登入。' });
     }
     if (p === '/api/login') {
@@ -163,7 +205,76 @@ const server = http.createServer(async (req, res) => {
 
     if (!me) return err(res, '請先登入');
 
-    // 競標出價（成員、幹部、管理員都可以）
+    // ---- 個人功能 ----
+    // 轉帳：成員之間天幣／元寶
+    if (p === '/api/transfer') {
+      if (featureOff(res, 'transfer')) return;
+      const to = userById(b.toId);
+      const amount = posInt(b.amount);
+      if (!to || to.status !== 'approved') return err(res, '找不到收款成員');
+      if (to.id === me.id) return err(res, '不能轉給自己');
+      if (!CUR.includes(b.currency) || !amount) return err(res, '請選擇幣別並填正確金額');
+      if (me.balance[b.currency] < amount) return err(res, `餘額不足，你只有 ${me.balance[b.currency]} ${b.currency}`);
+      adjust(me.id, b.currency, -amount); adjust(to.id, b.currency, amount);
+      addLedger(me.id, b.currency, -amount, '轉帳支出', `轉給 ${to.gameName}${b.note ? '：' + b.note : ''}`);
+      addLedger(to.id, b.currency, amount, '轉帳收入', `${me.gameName} 轉入${b.note ? '：' + b.note : ''}`);
+      log(`${me.gameName} 轉帳 ${amount} ${b.currency} 給 ${to.gameName}。`, me.gameName); save();
+      return send(res, 200, { ok: true });
+    }
+    // 申請領取分紅／申請入帳
+    if (p === '/api/request/create') {
+      const kind = b.kind === 'deposit' ? 'deposit' : 'withdraw';
+      if (featureOff(res, kind)) return;
+      const amount = posInt(b.amount);
+      if (!CUR.includes(b.currency) || !amount) return err(res, '請選擇幣別並填正確金額');
+      if (kind === 'withdraw' && me.balance[b.currency] < amount) return err(res, `餘額不足，你只有 ${me.balance[b.currency]} ${b.currency}`);
+      db.requests.unshift({ id: id(), userId: me.id, kind, currency: b.currency, amount, note: b.note || '', status: 'pending', createdAt: now() });
+      log(`${me.gameName} 申請${kind === 'withdraw' ? '領取分紅' : '入帳'} ${amount} ${b.currency}，待審核。`, me.gameName); save();
+      return send(res, 200, { ok: true, message: '申請已送出，等會長審核。' });
+    }
+    // 個人設置：改遊戲名稱、改密碼
+    if (p === '/api/profile/save') {
+      if (b.gameName) { me.gameName = String(b.gameName).slice(0, 30); }
+      if (b.newPassword) {
+        if (!checkPw(me, b.oldPassword || '')) return err(res, '舊密碼錯誤');
+        if (b.newPassword.length < 6) return err(res, '新密碼至少 6 個字');
+        setPw(me, b.newPassword);
+      }
+      log(`${me.gameName} 更新個人設置。`, me.gameName); save();
+      return send(res, 200, { ok: true });
+    }
+    // 個人掛賣區：上架／下架／購買
+    if (p === '/api/listing/save') {
+      if (featureOff(res, 'market')) return;
+      if (b.id) {
+        const l = db.listings.find(x => x.id === b.id);
+        if (!l) return err(res, '找不到掛賣物品');
+        if (l.sellerId !== me.id && !isAdmin(me)) return err(res, '只能下架自己的掛賣');
+        if (l.status !== 'open') return err(res, '這件已經賣出或下架');
+        l.status = 'cancelled'; log(`${me.gameName} 下架掛賣「${l.item}」。`, me.gameName);
+      } else {
+        const price = posInt(b.price);
+        if (!b.item || !CUR.includes(b.currency) || !price) return err(res, '請填物品名稱、幣別和價格');
+        db.listings.unshift({ id: id(), sellerId: me.id, item: String(b.item).slice(0, 60), currency: b.currency, price, note: b.note || '', status: 'open', buyerId: null, createdAt: now() });
+        log(`${me.gameName} 掛賣「${b.item}」，售價 ${price} ${b.currency}。`, me.gameName);
+      }
+      save(); return send(res, 200, { ok: true });
+    }
+    if (p === '/api/listing/buy') {
+      if (featureOff(res, 'market')) return;
+      const l = db.listings.find(x => x.id === b.id);
+      if (!l || l.status !== 'open') return err(res, '這件已經賣出或下架');
+      if (l.sellerId === me.id) return err(res, '不能買自己的掛賣');
+      if (me.balance[l.currency] < l.price) return err(res, `餘額不足，你只有 ${me.balance[l.currency]} ${l.currency}`);
+      adjust(me.id, l.currency, -l.price); adjust(l.sellerId, l.currency, l.price);
+      addLedger(me.id, l.currency, -l.price, '掛賣購買', l.item);
+      addLedger(l.sellerId, l.currency, l.price, '掛賣售出', l.item);
+      l.status = 'sold'; l.buyerId = me.id; l.soldAt = now();
+      log(`${me.gameName} 向 ${nameOf(l.sellerId)} 買下「${l.item}」，${l.price} ${l.currency}。`, me.gameName); save();
+      return send(res, 200, { ok: true });
+    }
+
+    // ---- 競標 ----
     if (p === '/api/bid') {
       autoClose();
       const a = db.auctions.find(x => x.id === b.auctionId);
@@ -173,54 +284,145 @@ const server = http.createServer(async (req, res) => {
       if (!amount || amount < min) return err(res, `出價至少要 ${min} ${a.currency}`);
       a.currentPrice = amount; a.highestBidderId = me.id;
       a.bids.push({ userId: me.id, amount, at: now() });
-      log(`${me.gameName} 對「${a.item}」出價 ${amount} ${a.currency}。`); save();
+      log(`${me.gameName} 對「${a.item}」出價 ${amount} ${a.currency}。`, me.gameName); save();
       return send(res, 200, { ok: true });
     }
-    // 開標／編輯／結標／刪除（幹部與管理員）
+    // 開單／編輯（幹部與管理員）
     if (p === '/api/auction/save') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以開標');
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以開單');
       if (!b.item || !CUR.includes(b.currency)) return err(res, '請填物品名稱並選擇幣別');
       const fields = { item: b.item, currency: b.currency, startPrice: Math.max(0, Math.floor(Number(b.startPrice) || 0)), minIncrement: Math.max(1, Math.floor(Number(b.minIncrement) || 1)), endsAt: b.endsAt || null, dividendIds: Array.isArray(b.dividendIds) ? b.dividendIds : [], note: b.note || '' };
       if (b.id) {
         const a = db.auctions.find(x => x.id === b.id);
         if (!a) return err(res, '找不到競標');
-        Object.assign(a, fields); log(`${me.gameName} 編輯競標「${a.item}」。`);
+        Object.assign(a, fields); log(`${me.gameName} 編輯競標「${a.item}」。`, me.gameName);
       } else {
-        db.auctions.unshift({ id: id(), ...fields, currentPrice: fields.startPrice, highestBidderId: null, winnerId: null, status: 'open', bids: [], createdAt: now(), createdBy: me.id });
-        log(`${me.gameName} 開標「${fields.item}」，起標 ${fields.startPrice} ${fields.currency}。`);
+        db.auctions.unshift({ id: id(), ...fields, currentPrice: fields.startPrice, highestBidderId: null, winnerId: null, status: 'open', delivery: null, bids: [], createdAt: now(), createdBy: me.id });
+        log(`${me.gameName} 開單「${fields.item}」，起標 ${fields.startPrice} ${fields.currency}。`, me.gameName);
       }
       save(); return send(res, 200, { ok: true });
     }
+    // 停止出價，進入待結算
+    if (p === '/api/auction/end') {
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以操作');
+      const a = db.auctions.find(x => x.id === b.id);
+      if (!a || a.status !== 'open') return err(res, '競標不在進行中');
+      a.status = 'pending_settle';
+      log(`${me.gameName} 停止「${a.item}」出價，進入待結算。`, me.gameName); save();
+      return send(res, 200, { ok: true });
+    }
+    // 結算（待結算或進行中都可直接結）
     if (p === '/api/auction/close') {
       if (!isCadre(me)) return err(res, '只有幹部和會長可以結標');
       const a = db.auctions.find(x => x.id === b.id);
       if (!a) return err(res, '找不到競標');
       settle(a); save(); return send(res, 200, { ok: true });
     }
+    // 待繳交：標記已繳交物品給得標者
+    if (p === '/api/auction/deliver') {
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以操作');
+      const a = db.auctions.find(x => x.id === b.id);
+      if (!a || a.delivery !== 'pending') return err(res, '這件不在待繳交');
+      a.delivery = 'delivered'; a.deliveredAt = now();
+      log(`「${a.item}」已繳交給 ${nameOf(a.winnerId)}。`, me.gameName); save();
+      return send(res, 200, { ok: true });
+    }
     if (p === '/api/auction/delete') {
       if (!isAdmin(me)) return err(res, '只有會長可以刪除競標');
       db.auctions = db.auctions.filter(x => x.id !== b.id); save(); return send(res, 200, { ok: true });
     }
 
-    // 以下只有最高管理員
+    // ---- 出席率（幹部／管理員記錄） ----
+    if (p === '/api/attendance/record') {
+      if (featureOff(res, 'attendance')) return;
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以記錄出席');
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : new Date().toISOString().slice(0, 10);
+      const records = Array.isArray(b.records) ? b.records : [{ userId: b.userId, present: b.present }];
+      let count = 0;
+      records.forEach(r => {
+        const u = userById(r.userId);
+        if (!u || u.status !== 'approved') return;
+        const exist = db.attendance.find(a => a.date === date && a.userId === r.userId);
+        if (exist) { exist.present = !!r.present; exist.note = r.note || exist.note || ''; }
+        else db.attendance.unshift({ id: id(), date, userId: r.userId, present: !!r.present, note: r.note || '', recordedBy: me.id, at: now() });
+        count++;
+      });
+      log(`${me.gameName} 記錄 ${date} 出席 ${count} 人。`, me.gameName); save();
+      return send(res, 200, { ok: true, count });
+    }
+    // ---- 掉寶追蹤（幹部／管理員記錄） ----
+    if (p === '/api/drop/save') {
+      if (featureOff(res, 'drops')) return;
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以記錄掉寶');
+      if (b.id) {
+        const d = db.drops.find(x => x.id === b.id);
+        if (!d) return err(res, '找不到掉寶紀錄');
+        if (['inventory', 'auctioned', 'distributed'].includes(b.status)) d.status = b.status;
+        if (b.note !== undefined) d.note = b.note;
+        log(`${me.gameName} 更新掉寶「${d.item}」狀態。`, me.gameName);
+      } else {
+        if (!b.item) return err(res, '請填掉寶物品名稱');
+        db.drops.unshift({ id: id(), item: String(b.item).slice(0, 60), location: b.location || '', foundById: b.foundById || me.id, at: b.at || now(), note: b.note || '', status: 'inventory', createdBy: me.id });
+        log(`${me.gameName} 記錄掉寶「${b.item}」${b.location ? '（' + b.location + '）' : ''}，放入公會庫存。`, me.gameName);
+      }
+      save(); return send(res, 200, { ok: true });
+    }
+
+    // ---- 以下只有最高管理員 ----
     if (!isAdmin(me)) return err(res, '只有最高管理員（會長）可以做這個操作');
 
+    // 人員審核
     if (p === '/api/member/review') {
       const u = userById(b.id); if (!u) return err(res, '找不到成員');
       u.status = b.approve ? 'approved' : 'rejected';
-      log(`會長${b.approve ? '通過' : '拒絕'} ${u.gameName} 的申請。`); save(); return send(res, 200, { ok: true });
+      log(`會長${b.approve ? '通過' : '拒絕'} ${u.gameName} 的申請。`, me.gameName); save(); return send(res, 200, { ok: true });
     }
+    // 領取／入帳審核
+    if (p === '/api/request/review') {
+      const r = db.requests.find(x => x.id === b.id);
+      if (!r || r.status !== 'pending') return err(res, '申請不存在或已審核');
+      const u = userById(r.userId);
+      if (!u) return err(res, '找不到申請成員');
+      if (b.approve) {
+        if (r.kind === 'withdraw') {
+          if (u.balance[r.currency] < r.amount) return err(res, `${u.gameName} 餘額不足，無法核准領取`);
+          adjust(u.id, r.currency, -r.amount);
+          addLedger(u.id, r.currency, -r.amount, '領取分紅', r.note);
+        } else {
+          adjust(u.id, r.currency, r.amount);
+          addLedger(u.id, r.currency, r.amount, '申請入帳', r.note);
+        }
+        r.status = 'approved';
+      } else r.status = 'rejected';
+      r.reviewedBy = me.id; r.reviewedAt = now();
+      log(`會長${b.approve ? '通過' : '拒絕'} ${u.gameName} 的${r.kind === 'withdraw' ? '領取分紅' : '入帳'}申請 ${r.amount} ${r.currency}。`, me.gameName);
+      save(); return send(res, 200, { ok: true });
+    }
+    // 成員管理／權限管理／成員帳戶
     if (p === '/api/member/save') {
       const u = userById(b.id); if (!u) return err(res, '找不到成員');
       if (b.gameName) u.gameName = b.gameName;
       if (['admin', 'cadre', 'member'].includes(b.role)) u.role = b.role;
-      if (['approved', 'pending', 'disabled'].includes(b.status)) u.status = b.status;
+      if (['approved', 'pending', 'disabled', 'rejected'].includes(b.status)) u.status = b.status;
       CUR.forEach(c => { if (b.balance && b.balance[c] !== undefined) u.balance[c] = Math.floor(Number(b.balance[c]) || 0); });
-      log(`會長編輯成員 ${u.gameName}。`); save(); return send(res, 200, { ok: true });
+      log(`會長編輯成員 ${u.gameName}。`, me.gameName); save(); return send(res, 200, { ok: true });
     }
+    if (p === '/api/member/reset-password') {
+      const u = userById(b.id); if (!u) return err(res, '找不到成員');
+      if (!b.password || b.password.length < 6) return err(res, '新密碼至少 6 個字');
+      setPw(u, b.password);
+      log(`會長重設 ${u.gameName} 的密碼。`, me.gameName); save(); return send(res, 200, { ok: true });
+    }
+    if (p === '/api/member/delete') {
+      const u = userById(b.id); if (!u) return err(res, '找不到成員');
+      if (u.role === 'admin') return err(res, '不能刪除最高管理員');
+      db.users = db.users.filter(x => x.id !== b.id);
+      log(`會長刪除成員 ${u.gameName}。`, me.gameName); save(); return send(res, 200, { ok: true });
+    }
+    // 血盟設置
     if (p === '/api/guild/save') {
       ['name', 'leader', 'game'].forEach(k => { if (b[k]) db.guild[k] = b[k]; });
-      log('會長更新公會資料。'); save(); return send(res, 200, { ok: true });
+      log('會長更新公會資料。', me.gameName); save(); return send(res, 200, { ok: true });
     }
     if (p === '/api/announcement/save') {
       if (!b.title) return err(res, '請填公告標題');
@@ -229,19 +431,61 @@ const server = http.createServer(async (req, res) => {
       save(); return send(res, 200, { ok: true });
     }
     if (p === '/api/announcement/delete') { db.announcements = db.announcements.filter(x => x.id !== b.id); save(); return send(res, 200, { ok: true }); }
+    // 手動記帳
     if (p === '/api/ledger/add') {
       if (!CUR.includes(b.currency)) return err(res, '幣別錯誤');
       const amount = Math.floor(Number(b.amount));
       if (!amount) return err(res, '請填金額（可填負數扣款）');
       adjust(b.memberId, b.currency, amount);
       addLedger(b.memberId, b.currency, amount, b.type || '手動記帳', b.note || '');
-      log(`會長記帳：${nameOf(b.memberId)} ${amount > 0 ? '+' : ''}${amount} ${b.currency}（${b.note || ''}）`);
+      log(`會長記帳：${nameOf(b.memberId)} ${amount > 0 ? '+' : ''}${amount} ${b.currency}（${b.note || ''}）`, me.gameName);
       save(); return send(res, 200, { ok: true });
     }
     if (p === '/api/ledger/delete') {
       const l = db.ledger.find(x => x.id === b.id);
       if (l) { adjust(l.memberId, l.currency, -l.amount); db.ledger = db.ledger.filter(x => x.id !== b.id); }
       save(); return send(res, 200, { ok: true });
+    }
+    // 物品定價（參考價）
+    if (p === '/api/price/save') {
+      if (featureOff(res, 'pricing')) return;
+      if (b.id && b.delete) { db.itemPrices = db.itemPrices.filter(x => x.id !== b.id); save(); return send(res, 200, { ok: true }); }
+      const price = posInt(b.price);
+      if (!b.item || !CUR.includes(b.currency) || !price) return err(res, '請填物品名稱、幣別和參考價');
+      const exist = db.itemPrices.find(x => x.item === b.item && x.currency === b.currency);
+      if (exist) Object.assign(exist, { price, note: b.note || '', updatedAt: now() });
+      else db.itemPrices.unshift({ id: id(), item: String(b.item).slice(0, 60), currency: b.currency, price, note: b.note || '', updatedAt: now() });
+      log(`會長設定「${b.item}」參考價 ${price} ${b.currency}。`, me.gameName); save();
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/drop/delete') {
+      db.drops = db.drops.filter(x => x.id !== b.id); save(); return send(res, 200, { ok: true });
+    }
+    if (p === '/api/attendance/delete') {
+      db.attendance = db.attendance.filter(x => x.id !== b.id); save(); return send(res, 200, { ok: true });
+    }
+    // 基金分配：公會金庫平均分配給指定成員
+    if (p === '/api/fund/distribute') {
+      if (featureOff(res, 'fund')) return;
+      const total = posInt(b.total);
+      if (!CUR.includes(b.currency) || !total) return err(res, '請選擇幣別並填分配總額');
+      let targets = (Array.isArray(b.memberIds) && b.memberIds.length ? b.memberIds : db.users.filter(u => u.status === 'approved').map(u => u.id))
+        .filter(uid => userById(uid) && userById(uid).status === 'approved');
+      if (!targets.length) return err(res, '沒有可分配的成員');
+      if (db.vault[b.currency] < total) return err(res, `公會金庫不足，只有 ${db.vault[b.currency]} ${b.currency}`);
+      const share = Math.floor(total / targets.length);
+      if (!share) return err(res, '分配總額太少，每人分不到 1');
+      const used = share * targets.length;
+      adjust('vault', b.currency, -used);
+      addLedger('vault', b.currency, -used, '基金分配', b.note || '');
+      targets.forEach(uid => { adjust(uid, b.currency, share); addLedger(uid, b.currency, share, '基金分配', b.note || ''); });
+      log(`會長基金分配：金庫 ${used} ${b.currency} 平均分給 ${targets.length} 人，每人 ${share} ${b.currency}。`, me.gameName);
+      save(); return send(res, 200, { ok: true, share, count: targets.length });
+    }
+    // 功能權限：開關各功能
+    if (p === '/api/features/save') {
+      FEATURES.forEach(f => { if (typeof b[f] === 'boolean') db.features[f] = b[f]; });
+      log('會長更新功能開關。', me.gameName); save(); return send(res, 200, { ok: true });
     }
     return err(res, '未知操作');
   } catch (e) { console.error(e); return err(res, '伺服器錯誤，請稍後再試'); }
