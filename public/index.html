@@ -77,6 +77,8 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 .authnote{color:#a99f83;font-size:14px;line-height:1.7;margin:12px 2px 0}
 .backlink{background:none;box-shadow:none;color:#9db4c8;font-weight:400;padding:4px 0;margin-top:14px}
 .logintabs{display:flex;gap:8px;margin:14px 0}.logintabs button{flex:1}
+.warnbar{background:linear-gradient(180deg,#5a4300,#3d2d00);border:1px solid #e8b93c;color:#ffe9a8;border-radius:14px;padding:14px 18px;margin:14px 0;font-weight:800;font-size:16px;box-shadow:0 6px 18px #0008}
+.st-ok{color:#7ee787;font-weight:800}.st-warn{color:#ffd75e;font-weight:800}.st-off{color:#ff9b9b;font-weight:800}
 .goldtag{display:inline-block;background:linear-gradient(180deg,#ffd75e,#eda91c);color:#161200;font-weight:800;border-radius:8px;padding:3px 12px;font-size:13px}
 .sectitle{font-size:20px;font-weight:800;border-left:4px solid #e8b93c;padding-left:10px;margin:26px 0 6px}
 .empty{border:1.5px dashed #4a3d1c;border-radius:14px;padding:34px;text-align:center;color:#a99f83;margin:14px 0}
@@ -165,6 +167,7 @@ function nav(){
     +item('history','📜','操作日誌')
     +(isAdmin()?item('manage','🎛️','功能權限','sec-feat'):'')
     +item('manage','📅','出席記錄','sec-att'));
+  if(S.isSuperAdmin)h+='<div class="navsec">總管理</div>'+item('super','👑','總管理後台');
   h+='<div class="navsec">帳號</div>'+item('logout','🚪','登出');
  }else{
   h+='<div class="navsec">帳號</div>'+item('login','🔑','登入／申請帳號')+item('members','👥','成員名單');
@@ -175,13 +178,38 @@ function nav(){
 }
 function goSec(k,id){tab=k;document.querySelector('#sidebar').classList.remove('open');render();const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
 function go(k){if(k==='logout'){act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;document.querySelector('#sidebar').classList.remove('open');render();}
-function render(){nav();if(!S.me){login();return;}({home,auction,market,account,members,ledger,review,manage,history,login,transfer:transferPage,withdraw:()=>requestPage('withdraw'),deposit:()=>requestPage('deposit'),trend:trendPage,settings:settingsPage,attendance:attendancePage,pricing:pricingPage,drops:dropsPage,bosses:bossesPage}[tab]||home)();}
+function render(){nav();if(!S.me){login();return;}({home,auction,market,account,members,ledger,review,manage,history,login,transfer:transferPage,withdraw:()=>requestPage('withdraw'),deposit:()=>requestPage('deposit'),trend:trendPage,settings:settingsPage,attendance:attendancePage,pricing:pricingPage,drops:dropsPage,bosses:bossesPage,super:superPage}[tab]||home)();}
+function superPage(){
+ if(!S.isSuperAdmin){$('#app').innerHTML='<div class="card">只有總管理員（主血盟最高管理員）可以進總管理後台。</div>';return;}
+ const list=S.superGuilds||[];
+ const stCls=st=>st==='已停用'?'st-off':st==='即將到期'?'st-warn':'st-ok';
+ let h='<h2>👑 總管理後台</h2><p class="muted">所有血盟的到期與停用管理。收到續費（一個月 300 元／3 個月 800 元／半年 1,500 元）後按延長；到期沒付會自動停用，資料保留，啟用後馬上恢復。</p>';
+ h+='<div class="card"><table><tr><th>血盟</th><th>會長</th><th>成員數</th><th>到期日</th><th>狀態</th><th>操作</th></tr>';
+ h+=list.map(g=>`<tr><td><b>${esc(g.name)}</b>${g.isMain?' <span class="tag">主血盟</span>':''}</td><td>${esc(g.leader)}</td><td>${g.memberCount} 人${g.pendingCount?`<div class="muted">待審核 ${g.pendingCount}</div>`:''}</td>
+ <td>${g.isMain?'永不到期':dt(g.expiresAt)+(g.daysLeft!==null&&g.daysLeft!==undefined?`<div class="muted">${g.daysLeft>0?'剩 '+g.daysLeft+' 天':'已過期 '+(-g.daysLeft)+' 天'}</div>`:'')}</td>
+ <td class="${stCls(g.status)}">${esc(g.status)}${g.suspended&&g.status==='已停用'?'<div class="muted">手動停用</div>':''}</td>
+ <td>${g.isMain?'<span class="muted">—</span>':`<div class="row" style="gap:6px">
+ <button class="small" onclick="superAct('${g.id}','extend30','${esc(g.name)}')">延長 30 天</button>
+ <button class="small" onclick="superAct('${g.id}','extend90','${esc(g.name)}')">延長 90 天</button>
+ ${g.status==='已停用'?`<button class="small alt" onclick="superAct('${g.id}','activate','${esc(g.name)}')">啟用</button>`
+ :`<button class="small danger" onclick="superAct('${g.id}','suspend','${esc(g.name)}')">立即停用</button>`}
+ </div>`}</td></tr>`).join('');
+ h+='</table></div>';
+ $('#app').innerHTML=h;
+}
+async function superAct(id,action,name){
+ const label={extend30:'延長 30 天',extend90:'延長 90 天',suspend:'立即停用',activate:'啟用'}[action];
+ if(action==='suspend'&&!confirm('確定立即停用「'+name+'」？該血盟所有成員將無法登入，資料會保留。'))return;
+ act(async()=>{const d=await api('/api/super/guild-action',{guildId:id,action});alert(d.message||('已'+label));});
+}
 const curOptions=sel=>['天幣','元寶'].map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
 const approvedMembers=()=>S.members.filter(m=>m.status==='approved');
 
 function home(){
  const open=S.auctions.filter(a=>a.status==='open');
  let h=`<h2 style="font-size:32px">${esc(S.guild.name)} 公會大廳</h2>`;
+ if(S.expiresAt&&S.daysLeft!==null&&S.daysLeft!==undefined&&S.daysLeft<=3&&S.daysLeft>0)h+=`<div class="warnbar">⚠️ 血盟即將到期，剩 ${S.daysLeft} 天（到期日 ${dt(S.expiresAt)}），請聯絡坎離續費（一個月 300 元），到期後將無法登入。</div>`;
+ else if(S.expiresAt)h+=`<p class="muted">血盟到期日：${dt(S.expiresAt)}（剩 ${S.daysLeft} 天）</p>`;
  if(!S.hasAdmin)h+=`<div class="card"><span class="goldtag">第一次使用</span><h3 style="margin-top:10px">建立最高管理員帳號</h3>
  <input id="a_game" value="坎離" placeholder="遊戲名稱"><input id="a_user" value="坎離" placeholder="帳號">
  <input id="a_pw" type="password" placeholder="設定密碼（至少 6 個字，不要跟其他網站一樣）">
@@ -421,10 +449,10 @@ const INFO={
  usage:['+1 流程／競標流程','<p style="text-align:center;color:#a99f83">從打王噴寶到分紅，照這個流程走就對了。</p><div class="flow"><div class="flowstep"><div class="ic">⚔️</div><div class="no">第 1 步</div><div class="tx">集體打 BOSS</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎁</div><div class="no">第 2 步</div><div class="tx">噴寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">📋</div><div class="no">第 3 步</div><div class="tx">獲得寶物的人開單，物品繳交至會計或倉庫身上</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">➕</div><div class="no">第 4 步</div><div class="tx">參與打王的去點選「+1」</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🧾</div><div class="no">第 5 步</div><div class="tx">結單</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎯</div><div class="no">第 6 步</div><div class="tx">進入競標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏆</div><div class="no">第 7 步</div><div class="tx">玩家標到物品</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">💰</div><div class="no">第 8 步</div><div class="tx">倉庫與得標玩家索取帳款並給寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏁</div><div class="no">第 9 步</div><div class="tx">此單結標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🪙</div><div class="no">第 10 步</div><div class="tx">系統分配公積金與分紅</div></div></div>'],
  features:['功能說明','<p>競標大廳：開單、快速開單、道具與首領管理、競標／固定金額、待結算與待繳交追蹤。</p><p>個人功能：轉帳、申請領取分紅、申請入帳、個人掛賣、個人帳戶、道具走勢、出席率。</p><p>管理功能：人員／領取／入帳審核、成員與權限管理、基金分配、物品定價、掉寶與首領追蹤、操作日誌。</p>'],
  contact:['聯絡我們','<p>使用上有問題，請先找自己血盟的會長協助。</p><p>「沒有坎可以過」公會請聯絡會長：坎離。</p><p>忘記密碼也請找會長在「成員管理」幫你重設。</p>'],
- pricing:['收費方式','<p>目前為免費測試期間，暫不收費。</p><p>正式收費方式如有調整，會另行公告，不會未經同意自動扣款。</p>'],
+ pricing:['收費方式','<p>建立血盟免費試用 7 天，試用期滿後收費如下（以血盟為單位）：</p><p>💰 一個月 300 元<br>💰 3 個月 800 元<br>💰 半年 1,500 元</p><p>付款方式：轉帳或 Line Pay，請聯絡坎離付款，付款後會幫你的血盟延長到期日。</p><p>到期未續費的血盟會自動停用、無法登入，但資料會保留；續費啟用後馬上恢復。到期前 3 天，血盟大廳會跳提醒。</p>'],
  terms:['服務條款','<p>本系統提供公會帳務記錄與分寶管理，帳號請妥善保管，不要與他人共用密碼。</p><p>使用者填寫的帳務資料由各血盟自行負責確認；請勿輸入與公會帳務無關的敏感個人資料。</p><p>若有濫用、冒用他人帳號或干擾系統運作的行為，管理者可停用相關帳號。</p>'],
  privacy:['隱私權政策','<p>帳號與帳務資料只用於公會帳務管理，不會出售或提供給無關的第三方。</p><p>密碼僅用於登入驗證，請勿使用與遊戲或其他網站相同的密碼。</p><p>如需查詢、更正或刪除你的資料，請聯絡自己血盟的會長處理。</p>'],
- refund:['退款政策','<p>目前免費測試期間沒有收費，因此不涉及退款。</p><p>未來若開始收費，退款方式會在收費公告中一併說明。</p>']
+ refund:['退款政策','<p>免費試用 7 天期間沒有收費，不涉及退款。</p><p>付費後如需退款，請聯絡坎離，依尚未使用的天數比例處理。</p>']
 };
 function openInfo(k){const d=INFO[k];if(!d)return;$('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button><h2>${d[0]}</h2><div class="infotext">${d[1]}</div><div class="modalfoot"><button class="cancel" onclick="closeModal()">關閉</button></div>`;$('#modalOverlay').classList.add('open');}
 function authShell(inner){
@@ -442,6 +470,7 @@ function login(){
  <button onclick="loginMode='create';render()">建立血盟</button>
  <button onclick="loginMode='forgot';render()">忘記密碼</button></div>`;
  let inner='';
+ if(S.notice)inner+=`<p class="authnote" style="color:#ffb3b3;font-weight:700">⛔ ${esc(S.notice)}</p>`;
  if(loginMode==='login'){
   inner=`<select id="li_guild" onchange="selGuild=this.value;render()"><option value="" disabled>選擇血盟</option>${guildOptions()}</select>
   <input id="li_user" placeholder="帳號" autocomplete="username">
@@ -465,7 +494,7 @@ function login(){
   <input id="c_user" placeholder="會長帳號" autocomplete="username">
   <input id="c_pw" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）" autocomplete="new-password">
   <button class="authbtn" onclick="act(async()=>{const d=await api('/api/guild/create',{guildName:$('#c_guild').value,gameName:$('#c_game').value,username:$('#c_user').value,password:$('#c_pw').value});alert(d.message);selGuild=d.guildId;loginMode='login';tab='home';})">建立血盟並登入</button>
-  <p class="authnote">建立後你就是這個血盟的會長／最高管理員，有自己獨立的成員、競標和金庫。成員用「申請加入血盟」選你的血盟申請，你審核通過他們就能進來。</p>
+  <p class="authnote">建立後你就是這個血盟的會長／最高管理員，有自己獨立的成員、競標和金庫。免費試用 7 天，到期後一個月 300 元（3 個月 800、半年 1,500），轉帳或 Line Pay 聯絡坎離續費。成員用「申請加入血盟」選你的血盟申請，你審核通過他們就能進來。</p>
   <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
  }else if(loginMode==='forgot'){
   inner=`<h3 style="text-align:center;margin-top:0">忘記密碼</h3>
