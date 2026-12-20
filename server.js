@@ -6,6 +6,7 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
+const SETUP_CODE = process.env.SETUP_CODE || '';
 const CUR = ['天幣', '元寶'];
 const FEATURES = ['transfer', 'withdraw', 'deposit', 'market', 'trend', 'attendance', 'pricing', 'drops', 'fund'];
 const id = () => crypto.randomUUID();
@@ -174,6 +175,10 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === '/api/setup-admin') {
       if (db.users.some(u => u.role === 'admin')) return err(res, '管理員帳號已建立');
+      if (!SETUP_CODE) return err(res, '網站尚未設定管理員建立碼，請會長先在主機設定後再建立');
+      const given = Buffer.from(String(b.setupCode || ''));
+      const expected = Buffer.from(SETUP_CODE);
+      if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return err(res, '管理員建立碼錯誤，只有會長本人可以建立最高管理員');
       if (!b.username || !b.password || b.password.length < 6) return err(res, '請填帳號，密碼至少 6 個字');
       const u = { id: id(), gameName: b.gameName || '坎離', username: b.username, role: 'admin', status: 'approved', balance: { '天幣': 0, '元寶': 0 }, createdAt: now() };
       setPw(u, b.password); db.users.push(u); log(`最高管理員 ${u.gameName} 建立帳號。`, u.gameName); save();
