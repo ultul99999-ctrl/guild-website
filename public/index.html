@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>沒有坎可以過｜公會帳務</title>
+<title>Flame Core｜公會帳務</title>
 <style>
 *{box-sizing:border-box}body{font-family:"Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(1200px 600px at 80% -10%,#2a2110 0,#0a0a0c 55%);background-color:#0a0a0c;color:#f2ead8;margin:0}
 .layout{display:flex;min-height:100vh}
@@ -10,7 +10,7 @@ aside{width:244px;flex:0 0 244px;background:linear-gradient(180deg,#141318,#0e0e
 aside button{display:block;width:100%;text-align:left;background:transparent;color:#e8e0c8;padding:10px 12px;border-radius:10px;border:1px solid transparent}
 aside button:hover{background:#1e1c16}aside button.on{background:linear-gradient(90deg,#14532d,#1b6b3a);color:#eafff1;font-weight:700;box-shadow:inset 3px 0 0 #4ade80}
 .brandwrap{display:flex;gap:11px;align-items:center;margin-bottom:6px}
-.badge{width:46px;height:46px;flex:0 0 46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:25px;background:radial-gradient(circle at 35% 30%,#7c5cff,#2a1b5e 70%);border:1px solid #6d5bd0;box-shadow:0 0 16px #7c5cff55,inset 0 1px 0 #ffffff44}
+.badge{width:46px;height:46px;flex:0 0 46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 65%,#5e1b06,#1c0d08 72%);border:1px solid #a34a16;box-shadow:0 0 16px #ff6a0055,inset 0 1px 0 #ffffff33}.badge svg{width:32px;height:32px}
 .brandwrap .guildlab{color:#a99f83;font-size:12px;letter-spacing:4px}
 .navhead{display:flex!important;align-items:center;justify-content:space-between;color:#cfc7ae!important;font-size:15px;padding:11px 12px!important;margin-top:8px}
 .navhead .arrow{color:#8a7f5c;font-size:12px;transition:.2s}
@@ -41,11 +41,23 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 .subnav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0;background:#12131a;border:1px solid #2c2618;border-radius:14px;padding:6px}
 .subnav button{flex:1;background:transparent;color:#b7a97e;box-shadow:none;border-radius:10px;padding:12px 8px}
 .subnav button.on{background:linear-gradient(180deg,#ffd75e,#eda91c);color:#161200}
-.loginwrap{max-width:460px;margin:6vh auto}.loginwrap .card{padding:30px;border-color:#4a3d1c}
+.loginwrap{width:460px;max-width:100%;flex:0 1 460px}.loginwrap .card{padding:30px;border-color:#4a3d1c}
 body.authless aside,body.authless .topbar,body.authless #bell{display:none}
-body.authless main{max-width:560px;padding-top:4vh}
+body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;display:flex;flex-direction:column}
+.authlayout{flex:1;display:flex;align-items:center;justify-content:center;gap:7vw;width:100%}
+.authbrand{display:flex;align-items:center;gap:26px;flex:0 1 560px}
+.authbrand .flamebig{width:150px;height:150px;flex:0 0 150px}
+.authbrand h1{font-size:58px;line-height:1.05;margin:0;color:#ffd75e;text-shadow:0 0 22px #ff8a0066,0 0 46px #ff5a0033;letter-spacing:.5px}
+.authbrand p{color:#b9c4d6;font-size:19px;margin:16px 0 0;letter-spacing:2px}
+.flamesvg{filter:drop-shadow(0 0 14px rgba(255,106,0,.65))}
+.authfoot{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px 18px;padding:34px 0 8px;color:#9db4c8;font-size:15px}
+.authfoot button{background:none;box-shadow:none;color:#9db4c8;font-weight:400;padding:4px 2px;font-size:15px}
+.authfoot button:hover{color:#ffd75e}
+.authfoot .sep{color:#3d4658}
+.infotext{line-height:1.9;color:#e8e0c8;font-size:16px}
+.infotext p{margin:10px 0}
 .authcard{background:linear-gradient(180deg,#191a24,#101118);border:1px solid #35324a;border-radius:24px;padding:38px 34px 30px;box-shadow:0 24px 60px #000c}
-.authgem{text-align:center;font-size:30px;color:#ffd75e;text-shadow:0 0 18px #e8b93c}
+.authgem{text-align:center}.authgem svg{width:42px;height:42px}
 .authtitle{text-align:center;font-size:32px;font-weight:900;margin:8px 0 2px;color:#fff;text-shadow:0 0 16px #e8b93c66}
 .authsub{text-align:center;color:#8f8aa3;letter-spacing:6px;font-size:13px;margin-bottom:24px}
 .authcard select{background:#14151f;color:#b9b4c9;border:1px solid #33354a;padding:14px;border-radius:12px}
@@ -91,6 +103,7 @@ body.authless main{max-width:560px;padding-top:4vh}
 .detail .drow b{color:#f2ead8;text-align:right}
 .goldbtn{width:100%;padding:15px;font-size:17px;margin-top:14px}
 .cardfoot{display:flex;justify-content:space-between;color:#a99f83;font-size:13px;margin-top:12px}
+@media(max-width:900px){.authlayout{flex-direction:column;gap:30px}.authbrand{flex:none;text-align:center;flex-direction:column;gap:8px}.authbrand .flamebig{width:96px;height:96px;flex-basis:96px}.authbrand h1{font-size:42px}.authbrand p{font-size:16px;margin-top:8px}body.authless main{padding:36px 16px 20px}}
 @media(max-width:820px){aside{position:fixed;left:0;top:0;z-index:20;transform:translateX(-100%);transition:.2s}aside.open{transform:none;box-shadow:0 0 40px #000}#menuBtn{display:block}main{padding:14px 12px 90px}.capsule{font-size:13px;padding:7px 12px}}
 </style></head><body>
 <div class="layout"><aside id="sidebar"></aside><div class="content">
@@ -102,6 +115,7 @@ body.authless main{max-width:560px;padding-top:4vh}
 let S=null,tab='home',auctionFilter='open',navOpen={personal:true,items:true,review:true,manage:true};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const flameIcon=(id,cls)=>`<svg class="flamesvg ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fg${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d92c00"/><stop offset=".55" stop-color="#ff6a00"/><stop offset="1" stop-color="#ffc21c"/></linearGradient><linearGradient id="fi${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffe98a"/></linearGradient></defs><path fill="url(#fg${id})" d="M53 3c3 15 10 22 18 30 8 8 12 16 12 26 0 21-15 36-33 36S17 80 17 59c0-11 5-19 12-27 2 7 5 11 10 14C36 31 42 15 53 3z"/><path fill="url(#fi${id})" d="M50 42c4 8 13 13 13 23 0 9-6 15-13 15s-13-6-13-15c0-8 6-14 13-23z"/></svg>`;
 const roleName=r=>({admin:'最高管理員',cadre:'幹部',member:'成員'})[r]||r;
 const statusName=s=>({approved:'正常',pending:'待審核',disabled:'停用',rejected:'已拒絕'})[s]||s;
 const dt=s=>s?new Date(s).toLocaleString('zh-TW'):'';
@@ -116,7 +130,7 @@ function nav(){
  const item=(k,ic,n,sec)=>`<button class="${tab===k&&!sec?'on':''}" onclick="${sec?`goSec('${k}','${sec}')`:`go('${k}')`}"><span class="ic">${ic}</span>${n}</button>`;
  const head=(key,n)=>`<button class="navhead ${navOpen[key]?'':'closed'}" onclick="navOpen.${key}=!navOpen.${key};nav()"><span>${n}</span><span class="arrow">▾</span></button>`;
  const sec=(key,inner)=>head(key,{personal:'個人功能',items:'競標／物品',review:'審核管理',manage:'公會管理'}[key])+(navOpen[key]?`<div class="navitems">${inner}</div>`:'');
- let h=`<div class="brandwrap"><div class="badge">💎</div><div><div class="guildlab">公會</div><div class="brand">${esc(S.guild.name)}</div></div></div><div class="brandsub">${esc(S.guild.game)}｜會長：${esc(S.guild.leader)}</div>`;
+ let h=`<div class="brandwrap"><div class="badge">${flameIcon('nav')}</div><div><div class="guildlab">公會</div><div class="brand">${esc(S.guild.name)}</div></div></div><div class="brandsub">${esc(S.guild.game)}｜會長：${esc(S.guild.leader)}</div>`;
  h+=item('home','🏛️','公會大廳')+item('auction','🎯','競標大廳');
  if(S.me){
   let personal='';
@@ -396,9 +410,23 @@ let loginMode='login',selGuild='';
 const guildOptions=()=> (S.guilds&&S.guilds.length?S.guilds:[{id:S.guildId||'main',name:S.guild.name,hasAdmin:S.hasAdmin}])
   .map(g=>`<option value="${esc(g.id)}" ${g.id===selGuild?'selected':''}>${esc(g.name)}</option>`).join('');
 function curGuild(){const list=S.guilds||[];return list.find(g=>g.id===selGuild)||list[0]||{id:'main',name:S.guild.name,hasAdmin:S.hasAdmin};}
+const INFO={
+ usage:['核心用法','<p>1. 會長點「建立血盟」，填血盟名稱和會長帳號，建立自己的公會空間。</p><p>2. 成員點「申請加入血盟」，選血盟、填遊戲名稱和帳號密碼送出。</p><p>3. 會長在「人員審核」通過申請，成員就能登入。</p><p>4. 幹部開單上架寶物，成員出價競標，結標後自動分紅到參與成員帳戶。</p>'],
+ features:['功能說明','<p>競標大廳：開單、快速開單、道具與首領管理、競標／固定金額、待結算與待繳交追蹤。</p><p>個人功能：轉帳、申請領取分紅、申請入帳、個人掛賣、個人帳戶、道具走勢、出席率。</p><p>管理功能：人員／領取／入帳審核、成員與權限管理、基金分配、物品定價、掉寶與首領追蹤、操作日誌。</p>'],
+ contact:['聯絡我們','<p>使用上有問題，請先找自己血盟的會長協助。</p><p>「沒有坎可以過」公會請聯絡會長：坎離。</p><p>忘記密碼也請找會長在「成員管理」幫你重設。</p>'],
+ pricing:['收費方式','<p>目前為免費測試期間，暫不收費。</p><p>正式收費方式如有調整，會另行公告，不會未經同意自動扣款。</p>'],
+ terms:['服務條款','<p>本系統提供公會帳務記錄與分寶管理，帳號請妥善保管，不要與他人共用密碼。</p><p>使用者填寫的帳務資料由各血盟自行負責確認；請勿輸入與公會帳務無關的敏感個人資料。</p><p>若有濫用、冒用他人帳號或干擾系統運作的行為，管理者可停用相關帳號。</p>'],
+ privacy:['隱私權政策','<p>帳號與帳務資料只用於公會帳務管理，不會出售或提供給無關的第三方。</p><p>密碼僅用於登入驗證，請勿使用與遊戲或其他網站相同的密碼。</p><p>如需查詢、更正或刪除你的資料，請聯絡自己血盟的會長處理。</p>'],
+ refund:['退款政策','<p>目前免費測試期間沒有收費，因此不涉及退款。</p><p>未來若開始收費，退款方式會在收費公告中一併說明。</p>']
+};
+function openInfo(k){const d=INFO[k];if(!d)return;$('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button><h2>${d[0]}</h2><div class="infotext">${d[1]}</div><div class="modalfoot"><button class="cancel" onclick="closeModal()">關閉</button></div>`;$('#modalOverlay').classList.add('open');}
 function authShell(inner){
- return `<div class="loginwrap"><div class="authcard"><div class="authgem">◆</div>
- <div class="authtitle">沒有坎可以過</div><div class="authsub">公會分寶系統</div>${inner}</div></div>`;
+ const foot=[['usage','核心用法'],['features','功能說明'],['contact','聯絡我們'],['pricing','收費方式'],['terms','服務條款'],['privacy','隱私權政策'],['refund','退款政策']]
+  .map(x=>`<button onclick="openInfo('${x[0]}')">${x[1]}</button>`).join('<span class="sep">｜</span>');
+ return `<div class="authlayout"><div class="authbrand">${flameIcon('brand','flamebig')}<div><h1>Flame Core</h1><p>線上遊戲公會帳務管理系統</p></div></div>
+ <div class="loginwrap"><div class="authcard"><div class="authgem">${flameIcon('card')}</div>
+ <div class="authtitle">Flame Core</div><div class="authsub">公會分寶系統</div>${inner}</div></div></div>
+ <div class="authfoot">${foot}</div>`;
 }
 function login(){
  if(!selGuild)selGuild=(S.guilds&&S.guilds[0]&&S.guilds[0].id)||S.guildId||'main';
