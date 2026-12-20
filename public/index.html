@@ -189,7 +189,7 @@ function nav(){
   const manageItems=
     (canSee('permissions')?item('members','🔐','權限管理'):'')
     +(canSee('fund')&&feat('fund')?item('manage','🏦','基金分配','sec-fund'):'')
-    +(canSee('guildSettings')?item('home','🛠️','公會設置','sec-guild'):'')
+    +(canSee('guildSettings')?item('manage','🛠️','公會設置','sec-guild'):'')
     +(canSee('members')?item('members','👥','成員管理'):'')
     +(canSee('memberAccounts')?item('ledger','👛','成員帳戶'):'')
     +(canSee('operationLog')?item('history','📜','操作日誌'):'')
@@ -229,15 +229,6 @@ function home(){
  h+=`<div class="sectitle">${homeTitle} <span class="muted">共 ${homeList.length} 件</span></div>`;
  h+=homeList.length?homeList.map(auctionCard).join(''):'<div class="empty">這個分類目前沒有物品</div>';
  if(auctionFilter==='inventory'){const inv=S.drops.filter(d=>d.status==='inventory');if(inv.length)h+=inv.map(d=>`<div class="card"><b>${esc(d.item)}</b> <span class="tag">掉寶庫存</span><div class="muted">${esc(d.location||'')}｜${esc(d.foundByName||'')}｜${dt(d.at)}${d.note?'｜'+esc(d.note):''}</div></div>`).join('');}
- if(canSee('guildSettings')&&!isAdmin())h+=`<div class="card" id="sec-guild"><h3>公會設置</h3><p>血盟名稱：${esc(S.guild.name)}</p><p>會長：${esc(S.guild.leader)}</p><p>遊戲：${esc(S.guild.game)}</p><p>預設匯率：1 元寶 = ${S.exchangeRate||100} 天幣</p><p class="muted">只有最高管理員可以更改。</p></div>`;
- if(isAdmin())h+=`<div class="card" id="sec-guild"><h3>新增公告／編輯公會資料</h3>
- <input id="an_t" placeholder="公告標題"><textarea id="an_b" placeholder="公告內容"></textarea>
- <button onclick="act(()=>api('/api/announcement/save',{title:$('#an_t').value,body:$('#an_b').value}))">發布公告</button>
- <div class="row"><input id="g_name" value="${esc(S.guild.name)}"><input id="g_leader" value="${esc(S.guild.leader)}"><input id="g_game" value="${esc(S.guild.game)}"></div>
- <label style="display:block;font-weight:700;margin:10px 0 2px">預設匯率（1 元寶 = 幾天幣）</label>
- <input id="g_rate" type="number" min="0" step="any" value="${S.exchangeRate||100}">
- <p class="muted">開單只填一種價格時，用這個匯率自動換算另一種；兩種都填就用兩種價格算換算率。</p>
- <button class="alt" onclick="act(()=>api('/api/guild/save',{name:$('#g_name').value,leader:$('#g_leader').value,game:$('#g_game').value,exchangeRate:$('#g_rate').value}))">儲存公會資料</button></div>`;
  $('#app').innerHTML=h;
 }
 
@@ -402,6 +393,15 @@ function review(){
 function manage(){
  if(!['permissions','fund','guildSettings','members','memberAccounts','operationLog','featurePerms','attendanceRecords'].some(k=>canSee(k))){$('#app').innerHTML='<div class="card">你沒有看公會管理的權限，請找最高管理員開放。</div>';return;}
  let h='<h2>公會管理</h2>';
+ if(canSee('guildSettings')&&!isAdmin())h+=`<div class="card" id="sec-guild"><h3>公會設置</h3><p>血盟名稱：${esc(S.guild.name)}</p><p>會長：${esc(S.guild.leader)}</p><p>遊戲：${esc(S.guild.game)}</p><p>預設匯率：1 元寶 = ${S.exchangeRate||100} 天幣</p><p class="muted">只有最高管理員可以更改。</p></div>`;
+ if(isAdmin())h+=`<div class="card" id="sec-guild"><h3>新增公告／編輯公會資料</h3>
+ <input id="an_t" placeholder="公告標題"><textarea id="an_b" placeholder="公告內容"></textarea>
+ <button onclick="act(()=>api('/api/announcement/save',{title:$('#an_t').value,body:$('#an_b').value}))">發布公告</button>
+ <div class="row"><input id="g_name" value="${esc(S.guild.name)}"><input id="g_leader" value="${esc(S.guild.leader)}"><input id="g_game" value="${esc(S.guild.game)}"></div>
+ <label style="display:block;font-weight:700;margin:10px 0 2px">預設匯率（1 元寶 = 幾天幣）</label>
+ <input id="g_rate" type="number" min="0" step="any" value="${S.exchangeRate||100}">
+ <p class="muted">開單只填一種價格時，用這個匯率自動換算另一種；兩種都填就用兩種價格算換算率。</p>
+ <button class="alt" onclick="act(()=>api('/api/guild/save',{name:$('#g_name').value,leader:$('#g_leader').value,game:$('#g_game').value,exchangeRate:$('#g_rate').value}))">儲存公會資料</button></div>`;
  if(feat('attendance')&&canSee('attendanceRecords')){
    const today=new Date().toISOString().slice(0,10);
    h+=`<div class="card" id="sec-att"><h3>出席紀錄</h3>`+(isAdmin()?`<input id="at_date" type="date" value="${today}">
