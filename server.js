@@ -302,7 +302,7 @@ function priceTrend() {
     (map[k] = map[k] || { item, currency, points: [] }).points.push({ price, at, source });
   };
   db.auctions.filter(a => a.status === 'closed' && a.winnerId).forEach(a => push(a.item, a.currency, a.currentPrice, a.settledAt || a.createdAt, '競標'));
-  db.listings.filter(l => l.status === 'sold').forEach(l => push(l.item, l.currency, l.price, l.soldAt || l.createdAt, '掛賣'));
+  db.listings.filter(l => l.status === 'sold').forEach(l => push(l.item, l.currency, l.dealPrice || l.price, l.soldAt || l.createdAt, '掛賣'));
   return Object.values(map).map(t => {
     t.points.sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
     const prices = t.points.map(p => p.price);
