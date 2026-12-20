@@ -10,6 +10,8 @@ const CUR = ['天幣', '元寶'];
 const FEATURES = ['transfer', 'withdraw', 'deposit', 'market', 'trend', 'attendance', 'pricing', 'drops', 'fund'];
 // 幹部可以做的事情：最高管理員在「功能權限」開關，預設全部開放
 const CADRE_PERMS = ['createAuction', 'settleAuction', 'deleteAuction', 'manageItems', 'manageBosses', 'manageDrops'];
+// 誰看得到：最高管理員在「功能權限」設定每一項給誰看（admin=只有最高管理員、cadre=幹部也可以、member=全部成員也可以），預設只有最高管理員
+const VISIBILITY_KEYS = ['review', 'permissions', 'fund', 'guildSettings', 'members', 'memberAccounts', 'operationLog', 'featurePerms', 'attendanceRecords'];
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 
@@ -25,6 +27,7 @@ function defaultGuild(name, leader, gid) {
     requests: [], listings: [], itemPrices: [], drops: [], attendance: [], items: [], orderTemplates: [], bosses: [],
     features: Object.fromEntries(FEATURES.map(f => [f, true])),
     cadrePerms: Object.fromEntries(CADRE_PERMS.map(f => [f, true])),
+    visibility: Object.fromEntries(VISIBILITY_KEYS.map(f => [f, 'admin'])),
     exchangeRate: 100, // 預設匯率：1 元寶 = 100 天幣
     createdAt: now(), expiresAt: null, suspended: false
   };
@@ -48,6 +51,7 @@ function normalizeGuild(g) {
   CUR.forEach(c => { if (typeof g.vault[c] !== 'number') g.vault[c] = 0; });
   g.features = { ...d.features, ...(g.features || {}) };
   g.cadrePerms = { ...d.cadrePerms, ...(g.cadrePerms || {}) };
+  g.visibility = { ...d.visibility, ...(g.visibility || {}) };
   g.users.forEach(u => { u.balance = u.balance || {}; CUR.forEach(c => { if (typeof u.balance[c] !== 'number') u.balance[c] = 0; }); });
   g.auctions.forEach(a => { a.bossId = a.bossId || null; a.bossName = a.bossName || ''; a.bids = a.bids || []; a.mode = a.mode === 'fixed' ? 'fixed' : 'bid'; a.location = ['warehouse','holder','given'].includes(a.location) ? a.location : 'holder'; a.locationName = a.locationName || ''; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; normalizeAuctionPrices(a, g.exchangeRate); });
 }
@@ -199,6 +203,8 @@ const isAdmin = u => u && u.role === 'admin';
 const isCadre = u => u && (u.role === 'admin' || u.role === 'cadre');
 // 最高管理員全部可以；幹部看功能權限有沒有開放這項
 const cadreCan = (u, key) => !!u && (u.role === 'admin' || (u.role === 'cadre' && (!db.cadrePerms || db.cadrePerms[key] !== false)));
+// 看得到不等於可以改：更改一律只有最高管理員
+const canSee = (u, key) => !!u && (u.role === 'admin' || (db.visibility && db.visibility[key] === 'member') || (db.visibility && db.visibility[key] === 'cadre' && u.role === 'cadre'));
 const EXPIRED_MSG = '此血盟已到期停用，請聯絡坎離延長使用期限。目前免費使用，正式收費時會提前公告。';
 const guildExpired = g => !!g && (!!g.suspended || (!!g.expiresAt && Date.parse(g.expiresAt) <= Date.now()));
 const guildDaysLeft = g => (!g || !g.expiresAt) ? null : Math.ceil((Date.parse(g.expiresAt) - Date.now()) / 864e5);
@@ -248,19 +254,19 @@ function publicState(me, guild) {
   db = guild;
   const logged = true, admin = isAdmin(me), cadre = isCadre(me);
   return {
-    guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features, cadrePerms: db.cadrePerms || {}, exchangeRate: db.exchangeRate || 100,
+    guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features, cadrePerms: db.cadrePerms || {}, visibility: db.visibility || {}, exchangeRate: db.exchangeRate || 100,
     expiresAt: db.expiresAt || null, suspended: !!db.suspended,
     daysLeft: guildDaysLeft(db), guildStatus: guildStatus(db),
     hasAdmin: db.users.some(u => u.role === 'admin'),
     me: me ? { id: me.id, gameName: me.gameName, username: me.username, role: me.role, balance: me.balance } : null,
     // 審核管理／公會管理資料只有最高管理員看得到：非管理員只拿到自己的餘額、帳目與出席
-    members: db.users.filter(u => u.status === 'approved' || admin)
-      .map(u => ({ id: u.id, gameName: u.gameName, username: admin ? u.username : undefined, role: u.role, status: u.status, balance: (admin || u.id === me.id) ? u.balance : undefined, createdAt: u.createdAt })),
+    members: db.users.filter(u => u.status === 'approved' || canSee(me, 'review') || canSee(me, 'members') || canSee(me, 'permissions'))
+      .map(u => ({ id: u.id, gameName: u.gameName, username: (canSee(me, 'members') || canSee(me, 'permissions') || canSee(me, 'review')) ? u.username : undefined, role: u.role, status: u.status, balance: (canSee(me, 'memberAccounts') || u.id === me.id) ? u.balance : undefined, createdAt: u.createdAt })),
     auctions: db.auctions.map(a => ({ ...a, createdByName: a.createdBy ? nameOf(a.createdBy) : '', highestBidderName: a.highestBidderId ? nameOf(a.highestBidderId) : null, winnerName: a.winnerId ? nameOf(a.winnerId) : null, bids: a.bids.map(b => ({ ...b, name: nameOf(b.userId) })) })),
-    ledger: db.ledger.filter(l => admin || l.memberId === me.id).map(l => ({ ...l, memberName: nameOf(l.memberId) })),
-    history: admin ? db.history : [], // 操作日誌只有最高管理員看得到
+    ledger: db.ledger.filter(l => canSee(me, 'memberAccounts') || l.memberId === me.id).map(l => ({ ...l, memberName: nameOf(l.memberId) })),
+    history: canSee(me, 'operationLog') ? db.history : [],
     announcements: db.announcements,
-    requests: logged ? db.requests.filter(r => admin || r.userId === me.id).map(r => ({ ...r, userName: nameOf(r.userId) })) : [],
+    requests: db.requests.filter(r => canSee(me, 'review') || r.userId === me.id).map(r => ({ ...r, userName: nameOf(r.userId) })),
     listings: db.listings.map(l => ({ ...l, sellerName: nameOf(l.sellerId), buyerName: l.buyerId ? nameOf(l.buyerId) : null })),
     itemPrices: db.itemPrices,
     items: logged ? db.items : [],
@@ -269,7 +275,7 @@ function publicState(me, guild) {
       ? db.orderTemplates.filter(t => t.userId === me.id)
       : db.auctions.filter(a => a.createdBy === me.id).map(a => ({ id: 'auction:' + a.id, item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, startPriceTian: a.startPriceTian, startPriceYuan: a.startPriceYuan, rate: a.rate, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], bossId: a.bossId || null, bossName: a.bossName || '', timing: a.status === 'inventory' ? 'stock' : 'now', createdAt: a.createdAt }))) : [],
     drops: logged ? db.drops.map(d => ({ ...d, foundByName: d.foundById ? nameOf(d.foundById) : (d.foundByName || '') })) : [],
-    attendance: db.attendance.filter(a => admin || a.userId === me.id).map(a => ({ ...a, userName: nameOf(a.userId) })),
+    attendance: db.attendance.filter(a => canSee(me, 'attendanceRecords') || a.userId === me.id).map(a => ({ ...a, userName: nameOf(a.userId) })),
     trend: logged && db.features.trend ? priceTrend() : []
   };
 }
@@ -961,6 +967,10 @@ const server = http.createServer(async (req, res) => {
       if (b.cadrePerms && typeof b.cadrePerms === 'object') {
         db.cadrePerms = db.cadrePerms || {};
         CADRE_PERMS.forEach(f => { if (typeof b.cadrePerms[f] === 'boolean') db.cadrePerms[f] = b.cadrePerms[f]; });
+      }
+      if (b.visibility && typeof b.visibility === 'object') {
+        db.visibility = db.visibility || {};
+        VISIBILITY_KEYS.forEach(f => { if (['admin', 'cadre', 'member'].includes(b.visibility[f])) db.visibility[f] = b.visibility[f]; });
       }
       log('最高管理員更新功能權限。', me.gameName); save(); return send(res, 200, { ok: true });
     }
