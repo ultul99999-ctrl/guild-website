@@ -18,7 +18,7 @@ function defaultDb() {
     guild: { name: '沒有坎可以過', leader: '坎離', game: '天堂經典服' },
     vault: { '天幣': 0, '元寶': 0 },
     users: [], auctions: [], ledger: [], history: [], announcements: [], sessions: {},
-    requests: [], listings: [], itemPrices: [], drops: [], attendance: [],
+    requests: [], listings: [], itemPrices: [], drops: [], attendance: [], items: [], orderTemplates: [],
     features: Object.fromEntries(FEATURES.map(f => [f, true]))
   };
 }
@@ -140,6 +140,10 @@ function publicState(me) {
     requests: logged ? db.requests.filter(r => admin || r.userId === me.id).map(r => ({ ...r, userName: nameOf(r.userId) })) : [],
     listings: db.listings.map(l => ({ ...l, sellerName: nameOf(l.sellerId), buyerName: l.buyerId ? nameOf(l.buyerId) : null })),
     itemPrices: db.itemPrices,
+    items: logged ? db.items : [],
+    myOrders: logged ? (db.orderTemplates.filter(t => t.userId === me.id).length
+      ? db.orderTemplates.filter(t => t.userId === me.id)
+      : db.auctions.filter(a => a.createdBy === me.id).map(a => ({ id: 'auction:' + a.id, item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], timing: a.status === 'inventory' ? 'stock' : 'now', createdAt: a.createdAt }))) : [],
     drops: logged ? db.drops.map(d => ({ ...d, foundByName: d.foundById ? nameOf(d.foundById) : (d.foundByName || '') })) : [],
     attendance: logged ? db.attendance.filter(a => cadre || a.userId === me.id).map(a => ({ ...a, userName: nameOf(a.userId) })) : [],
     trend: logged && db.features.trend ? priceTrend() : []
@@ -323,9 +327,50 @@ const server = http.createServer(async (req, res) => {
         else log(`${me.gameName} 編輯競標「${a.item}」。`, me.gameName);
       } else {
         db.auctions.unshift({ id: id(), ...fields, currentPrice: fields.startPrice, highestBidderId: null, winnerId: null, status: stock ? 'inventory' : 'open', delivery: null, bids: [], createdAt: now(), createdBy: me.id });
+        db.orderTemplates.unshift({ id: id(), userId: me.id, ...fields, timing: stock ? 'stock' : 'now', createdAt: now() });
+        db.orderTemplates = db.orderTemplates.slice(0, 200);
         log(stock ? `${me.gameName} 把「${fields.item}」先入庫，之後再標。` : `${me.gameName} 開單「${fields.item}」，${mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPrice} ${fields.currency}。`, me.gameName);
       }
       save(); return send(res, 200, { ok: true });
+    }
+    // 道具管理：新增／改名／刪除（幹部與管理員）
+    if (p === '/api/item/save') {
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以管理道具');
+      if (b.id && b.delete) {
+        const it = db.items.find(x => x.id === b.id);
+        if (!it) return err(res, '找不到道具');
+        db.items = db.items.filter(x => x.id !== b.id);
+        log(`${me.gameName} 刪除道具「${it.name}」。`, me.gameName); save();
+        return send(res, 200, { ok: true });
+      }
+      const name = String(b.name || '').trim().slice(0, 60);
+      if (!name) return err(res, '請輸入道具名稱');
+      if (db.items.some(x => x.name === name && x.id !== b.id)) return err(res, '這個道具已經建立過了');
+      if (b.id) {
+        const it = db.items.find(x => x.id === b.id);
+        if (!it) return err(res, '找不到道具');
+        log(`${me.gameName} 把道具「${it.name}」改名為「${name}」。`, me.gameName);
+        it.name = name;
+      } else {
+        db.items.unshift({ id: id(), name, createdBy: me.id, createdAt: now() });
+        log(`${me.gameName} 新增道具「${name}」。`, me.gameName);
+      }
+      save(); return send(res, 200, { ok: true });
+    }
+    // 快速開單：用自己之前的開單設定一鍵重送
+    if (p === '/api/auction/quick') {
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以開單');
+      let t = db.orderTemplates.find(x => x.id === b.id && x.userId === me.id);
+      if (!t && String(b.id || '').startsWith('auction:')) {
+        const a = db.auctions.find(x => x.id === String(b.id).slice(8) && x.createdBy === me.id);
+        if (a) t = { item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], timing: a.status === 'inventory' ? 'stock' : 'now' };
+      }
+      if (!t) return err(res, '找不到這筆開單紀錄');
+      const stock = t.timing === 'stock';
+      const fields = { item: t.item, currency: t.currency, mode: t.mode === 'fixed' ? 'fixed' : 'bid', location: t.location || 'holder', locationName: t.locationName || '', startPrice: t.startPrice || 0, minIncrement: t.minIncrement || 100, endsAt: null, dividendIds: t.dividendIds || [], note: t.note || '' };
+      db.auctions.unshift({ id: id(), ...fields, currentPrice: fields.startPrice, highestBidderId: null, winnerId: null, status: stock ? 'inventory' : 'open', delivery: null, bids: [], createdAt: now(), createdBy: me.id });
+      log(`${me.gameName} 快速開單「${fields.item}」，${fields.mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPrice} ${fields.currency}。`, me.gameName);
+      save(); return send(res, 200, { ok: true, stock });
     }
     // 從庫存開標
     if (p === '/api/auction/open') {
