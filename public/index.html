@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Flame Core｜公會帳務</title>
+<title>火焰分寶｜公會分寶系統</title>
+<meta name="description" content="火焰分寶：開單、競標、固定金額、先入庫、轉帳、掛賣、首領追蹤，成員申請、會長審核，手機電腦都能用。目前免費使用。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="火焰分寶">
+<meta property="og:title" content="火焰分寶｜公會分寶系統">
+<meta property="og:description" content="開單、競標、固定金額、先入庫、轉帳、掛賣、首領追蹤，全部一個網站搞定。成員申請、會長審核，手機電腦都能用。目前免費使用。">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="火焰分寶｜公會分寶系統">
+<meta name="twitter:description" content="開單、競標、固定金額、先入庫、轉帳、掛賣、首領追蹤，全部一個網站搞定。目前免費使用。">
+<meta name="application-name" content="火焰分寶">
+<meta name="apple-mobile-web-app-title" content="火焰分寶">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%271%27%20x2%3D%270%27%20y2%3D%270%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff3d00%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23ff9100%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23ffc400%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%230a0a0c%27%2F%3E%3Cpath%20fill%3D%27url%28%23g%29%27%20d%3D%27M32%203c6%2012%2018%2018%2018%2033a18%2018%200%201%201-36%200c0-10%206-16%2010-24%202%206%204%208%206%2010-1-8%200-14%202-19z%27%2F%3E%3Cpath%20fill%3D%27%23ffe082%27%20d%3D%27M32%2030c4%206%208%209%208%2015a8%208%200%201%201-16%200c0-6%204-9%208-15z%27%2F%3E%3C%2Fsvg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%271%27%20x2%3D%270%27%20y2%3D%270%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff3d00%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23ff9100%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23ffc400%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%230a0a0c%27%2F%3E%3Cpath%20fill%3D%27url%28%23g%29%27%20d%3D%27M32%203c6%2012%2018%2018%2018%2033a18%2018%200%201%201-36%200c0-10%206-16%2010-24%202%206%204%208%206%2010-1-8%200-14%202-19z%27%2F%3E%3Cpath%20fill%3D%27%23ffe082%27%20d%3D%27M32%2030c4%206%208%209%208%2015a8%208%200%201%201-16%200c0-6%204-9%208-15z%27%2F%3E%3C%2Fsvg%3E">
 <style>
@@ -327,7 +337,7 @@ function account(){
  if(feat('attendance'))h+='<div class="card"><h3>我的出席紀錄</h3>'+(myAtt.length?myAtt.map(a=>`<p>${a.date}：${a.present?'出席':'缺席'} ${esc(a.note||'')}</p>`).join(''):'<p class="muted">還沒有出席紀錄</p>')+'</div>';
  h+=`<div class="card"><h3>個人設置</h3><input id="pf_game" value="${esc(S.me.gameName)}" placeholder="遊戲名稱">
  <button class="alt" onclick="act(()=>api('/api/profile/save',{gameName:$('#pf_game').value}))">儲存遊戲名稱</button>
- <input id="pf_old" type="password" placeholder="舊密碼"><input id="pf_new" type="password" placeholder="新密碼（至少 6 個字）">
+ <input id="pf_old" value="" type="password" placeholder="舊密碼" autocomplete="current-password"><input id="pf_new" value="" type="password" placeholder="新密碼（至少 6 個字）" autocomplete="new-password">
  <button class="alt" onclick="act(async()=>{await api('/api/profile/save',{oldPassword:$('#pf_old').value,newPassword:$('#pf_new').value});alert('密碼已更新');})">更改密碼</button></div>`;
  h+='<h3>我的帳目明細</h3><div class="card"><table><tr><th>時間</th><th>金額</th><th>類型</th><th>備註</th></tr>'+
  (mine.length?mine.map(l=>`<tr><td>${dt(l.at)}</td><td>${l.amount>0?'+':''}${l.amount} ${l.currency}</td><td>${esc(l.type)}</td><td>${esc(l.note)}</td></tr>`).join(''):'<tr><td colspan="4">還沒有帳目</td></tr>')+'</table></div>';
@@ -436,7 +446,7 @@ function curGuild(){const list=S.guilds||[];return list.find(g=>g.id===selGuild)
 const INFO={
  usage:['+1 流程／競標流程','<p style="text-align:center;color:#a99f83">從打王噴寶到分紅，照這個流程走就對了。</p><div class="flow"><div class="flowstep"><div class="ic">⚔️</div><div class="no">第 1 步</div><div class="tx">集體打 BOSS</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎁</div><div class="no">第 2 步</div><div class="tx">噴寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">📋</div><div class="no">第 3 步</div><div class="tx">獲得寶物的人開單，物品繳交至會計或倉庫身上</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">➕</div><div class="no">第 4 步</div><div class="tx">參與打王的去點選「+1」</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🧾</div><div class="no">第 5 步</div><div class="tx">結單</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎯</div><div class="no">第 6 步</div><div class="tx">進入競標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏆</div><div class="no">第 7 步</div><div class="tx">玩家標到物品</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">💰</div><div class="no">第 8 步</div><div class="tx">倉庫與得標玩家索取帳款並給寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏁</div><div class="no">第 9 步</div><div class="tx">此單結標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🪙</div><div class="no">第 10 步</div><div class="tx">系統分配公積金與分紅</div></div></div>'],
  features:['功能說明','<p>競標大廳：開單、快速開單、道具與首領管理、競標／固定金額、待結算與待繳交追蹤。</p><p>個人功能：轉帳、申請領取分紅、申請入帳、個人掛賣、個人帳戶、道具走勢、出席率。</p><p>管理功能：人員／領取／入帳審核、成員與權限管理、基金分配、物品定價、掉寶與首領追蹤、操作日誌。</p>'],
- contact:['聯絡我們','<p>使用上有問題，請先找自己血盟的會長協助。</p><p>「沒有坎可以過」公會請聯絡會長：坎離。</p><p>忘記密碼也請找會長在「成員管理」幫你重設。</p>'],
+ contact:['聯絡我們','<p>使用上有問題，請先找自己血盟的會長協助。</p><p>忘記密碼也請找會長在「成員管理」幫你重設。</p>'],
  pricing:['收費方式','<p>目前免費使用，正式收費時會提前公告。</p><p>建立血盟後使用期限先設定 7 天，到期前請聯絡坎離延長。到期未延長的血盟會自動停用、無法登入，但資料會保留；延長啟用後馬上恢復。到期前 3 天，血盟大廳會跳提醒。</p>'],
  terms:['服務條款','<p>本系統提供公會帳務記錄與分寶管理，帳號請妥善保管，不要與他人共用密碼。</p><p>使用者填寫的帳務資料由各血盟自行負責確認；請勿輸入與公會帳務無關的敏感個人資料。</p><p>若有濫用、冒用他人帳號或干擾系統運作的行為，管理者可停用相關帳號。</p>'],
  privacy:['隱私權政策','<p>帳號與帳務資料只用於公會帳務管理，不會出售或提供給無關的第三方。</p><p>密碼僅用於登入驗證，請勿使用與遊戲或其他網站相同的密碼。</p><p>如需查詢、更正或刪除你的資料，請聯絡自己血盟的會長處理。</p>'],
@@ -461,8 +471,8 @@ function login(){
  if(S.notice)inner+=`<p class="authnote" style="color:#ffb3b3;font-weight:700">⛔ ${esc(S.notice)}</p>`;
  if(loginMode==='login'){
   inner=`<select id="li_guild" onchange="selGuild=this.value;render()"><option value="" disabled>選擇血盟</option>${guildOptions()}</select>
-  <input id="li_user" placeholder="帳號" autocomplete="username">
-  <input id="li_pw" type="password" placeholder="密碼" autocomplete="current-password"
+  <input id="li_user" name="username" value="" placeholder="帳號" autocomplete="username" autocapitalize="off" spellcheck="false">
+  <input id="li_pw" name="password" value="" type="password" placeholder="密碼" autocomplete="current-password"
    onkeydown="if(event.key==='Enter')document.querySelector('#li_btn').click()">
   <button id="li_btn" class="authbtn" onclick="act(async()=>{await api('/api/login',{guildId:$('#li_guild').value,username:$('#li_user').value,password:$('#li_pw').value});tab='home';})">登入系統</button>
   ${!(S.guilds&&S.guilds.length)?`<p class="authnote">目前還沒有任何血盟，請點下方「建立血盟」，第一個建立的人就是該血盟最高管理員。</p>`:''}
@@ -470,16 +480,16 @@ function login(){
  }else if(loginMode==='register'){
   inner=`<h3 style="text-align:center;margin-top:0">申請加入血盟</h3>
   <select id="r_guild" onchange="selGuild=this.value">${guildOptions()}</select>
-  <input id="r_game" placeholder="遊戲名稱"><input id="r_user" placeholder="自己想的帳號" autocomplete="username">
-  <input id="r_pw" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）" autocomplete="new-password">
+  <input id="r_game" value="" placeholder="遊戲名稱" autocomplete="off"><input id="r_user" name="username" value="" placeholder="自己想的帳號" autocomplete="username" autocapitalize="off" spellcheck="false">
+  <input id="r_pw" name="new-password" value="" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）" autocomplete="new-password">
   <button class="authbtn" onclick="act(async()=>{const d=await api('/api/register',{guildId:$('#r_guild').value,gameName:$('#r_game').value,username:$('#r_user').value,password:$('#r_pw').value});alert(d.message);selGuild=d.guildId;loginMode='login';})">送出申請</button>
   <p class="authnote">送出後要等該血盟會長審核，通過後選對血盟、用你的帳號密碼登入，就能進分寶網站競標。</p>
   <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
  }else if(loginMode==='create'){
   inner=`<h3 style="text-align:center;margin-top:0">建立血盟</h3>
-  <input id="c_guild" placeholder="血盟名稱"><input id="c_game" placeholder="會長遊戲名稱">
-  <input id="c_user" placeholder="會長帳號" autocomplete="username">
-  <input id="c_pw" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）" autocomplete="new-password">
+  <input id="c_guild" value="" placeholder="血盟名稱" autocomplete="off"><input id="c_game" value="" placeholder="會長遊戲名稱" autocomplete="off">
+  <input id="c_user" name="username" value="" placeholder="會長帳號" autocomplete="username" autocapitalize="off" spellcheck="false">
+  <input id="c_pw" name="new-password" value="" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）" autocomplete="new-password">
   <button class="authbtn" onclick="act(async()=>{const d=await api('/api/guild/create',{guildName:$('#c_guild').value,gameName:$('#c_game').value,username:$('#c_user').value,password:$('#c_pw').value});alert(d.message);selGuild=d.guildId;loginMode='login';tab='home';})">建立血盟並登入</button>
   <p class="authnote">建立後你就是這個血盟的會長／最高管理員，有自己獨立的成員、競標和金庫。目前免費使用，正式收費時會提前公告。使用期限先設定 7 天，到期前請聯絡坎離延長。成員用「申請加入血盟」選你的血盟申請，你審核通過他們就能進來。</p>
   <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
