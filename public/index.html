@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>沒有坎可以過｜公會帳務</title>
+<style>
+body{font-family:"Microsoft JhengHei",system-ui,sans-serif;background:#14161c;color:#eee;margin:0}
+header{background:linear-gradient(135deg,#232838,#3a2b4f);padding:24px 16px;text-align:center}
+h1{margin:0;font-size:28px} .sub{color:#cbb8ff;margin-top:6px}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px;background:#1c1f28;position:sticky;top:0}
+button{background:#5b4b8a;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;font-size:15px}
+button.alt{background:#333a4d} button.danger{background:#8a3b3b} button.on{background:#c9a227;color:#111}
+main{max-width:960px;margin:auto;padding:16px}
+.card{background:#1f2330;border:1px solid #333a4d;border-radius:12px;padding:16px;margin:12px 0}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #444;background:#14161c;color:#eee;font-size:15px}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #333;text-align:left}
+.price{color:#ffd75e;font-size:20px;font-weight:bold}.muted{color:#9aa3b5;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.tag{background:#333a4d;border-radius:20px;padding:2px 10px;font-size:12px}
+</style></head><body>
+<header><h1 id="gname">沒有坎可以過</h1><div class="sub" id="gsub">天堂經典服｜會長：坎離</div><div class="sub" id="meinfo"></div></header>
+<nav id="nav"></nav><main id="app">載入中…</main>
+<script>
+let S=null,tab='home';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const roleName=r=>({admin:'最高管理員',cadre:'幹部',member:'成員'})[r]||r;
+async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const d=await r.json();if(!r.ok)throw new Error(d.error||'失敗');return d;}
+async function load(){S=await (await fetch('/api/state')).json();render();}
+async function act(fn){try{await fn();await load();}catch(e){alert(e.message);}}
+function nav(){
+ const tabs=[['home','總覽'],['auction','競標'],['members','成員'],['ledger','帳務'],['history','紀錄']];
+ if(!S.me)tabs.push(['login','登入／申請帳號']);else tabs.push(['logout','登出']);
+ $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${n}</button>`).join('');
+ $('#gname').textContent=S.guild.name;$('#gsub').textContent=`${S.guild.game}｜會長：${S.guild.leader}`;
+ $('#meinfo').textContent=S.me?`你好，${S.me.gameName}（${roleName(S.me.role)}）｜天幣 ${S.me.balance['天幣']}｜元寶 ${S.me.balance['元寶']}`:'尚未登入';
+}
+function go(k){if(k==='logout'){act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;render();}
+function render(){nav();({home,auction,members,ledger,history,login}[tab]||home)();}
+function home(){
+ let h=`<div class="card"><h2>公會金庫</h2><p class="price">天幣 ${S.vault['天幣']}　元寶 ${S.vault['元寶']}</p>
+ <p class="muted">成員 ${S.members.filter(m=>m.status==='approved').length} 人｜進行中競標 ${S.auctions.filter(a=>a.status==='open').length} 件</p></div>`;
+ if(!S.hasAdmin)h+=`<div class="card"><h2>第一次使用：建立最高管理員帳號</h2>
+ <input id="a_game" value="坎離" placeholder="遊戲名稱"><input id="a_user" value="坎離" placeholder="帳號">
+ <input id="a_pw" type="password" placeholder="設定密碼（至少 6 個字，不要跟其他網站一樣）">
+ <button onclick="act(async()=>{await api('/api/setup-admin',{gameName:$('#a_game').value,username:$('#a_user').value,password:$('#a_pw').value});alert('管理員帳號建立完成，請登入');tab='login';})">建立我的管理員帳號</button></div>`;
+ h+='<h2>公會公告</h2>'+(S.announcements.length?S.announcements.map(a=>`<div class="card"><b>${esc(a.title)}</b><p>${esc(a.body)}</p><div class="muted">${new Date(a.at).toLocaleString('zh-TW')}</div>
+ ${S.me&&S.me.role==='admin'?`<button class="danger" onclick="act(()=>api('/api/announcement/delete',{id:'${a.id}'}))">刪除公告</button>`:''}</div>`).join(''):'<div class="card">尚未公布公告</div>');
+ if(S.me&&S.me.role==='admin')h+=`<div class="card"><h3>新增公告／編輯公會資料</h3>
+ <input id="an_t" placeholder="公告標題"><textarea id="an_b" placeholder="公告內容"></textarea>
+ <button onclick="act(()=>api('/api/announcement/save',{title:$('#an_t').value,body:$('#an_b').value}))">發布公告</button>
+ <div class="row"><input id="g_name" value="${esc(S.guild.name)}"><input id="g_leader" value="${esc(S.guild.leader)}"><input id="g_game" value="${esc(S.guild.game)}"></div>
+ <button class="alt" onclick="act(()=>api('/api/guild/save',{name:$('#g_name').value,leader:$('#g_leader').value,game:$('#g_game').value}))">儲存公會資料</button></div>`;
+ $('#app').innerHTML=h;
+}
+function auction(){
+ const cadre=S.me&&(S.me.role==='admin'||S.me.role==='cadre');
+ let h='<h2>戰利品競標</h2><p class="muted">成員和幹部登入後都能出價；幹部可以開標、編輯、結標。結標後得標者扣款，平均分紅，餘數入公會金庫。</p>';
+ if(cadre)h+=`<div class="card"><h3>開新競標</h3><input id="au_item" placeholder="物品名稱">
+ <div class="row"><select id="au_cur"><option>天幣</option><option>元寶</option></select>
+ <input id="au_start" type="number" placeholder="起標價"><input id="au_inc" type="number" value="100" placeholder="最低加價"></div>
+ <label class="muted">結標時間（留空＝手動結標）</label><input id="au_end" type="datetime-local">
+ <input id="au_note" placeholder="備註（可留空）">
+ <button onclick="act(()=>api('/api/auction/save',{item:$('#au_item').value,currency:$('#au_cur').value,startPrice:$('#au_start').value,minIncrement:$('#au_inc').value,endsAt:$('#au_end').value?new Date($('#au_end').value).toISOString():null,note:$('#au_note').value}))">開標</button></div>`;
+ h+=S.auctions.length?S.auctions.map(a=>`<div class="card"><b>${esc(a.item)}</b> <span class="tag">${a.status==='open'?'競標中':'已結標'}</span>
+ <p class="price">${a.currentPrice} ${a.currency}</p>
+ <div class="muted">起標 ${a.startPrice}｜最低加價 ${a.minIncrement}｜${a.highestBidderName?'目前最高：'+esc(a.highestBidderName):'尚無出價'}${a.endsAt?'｜結標：'+new Date(a.endsAt).toLocaleString('zh-TW'):''}${a.note?'｜'+esc(a.note):''}</div>
+ ${a.bids.length?'<div class="muted">出價紀錄：'+a.bids.map(b=>esc(b.name)+' '+b.amount).join('、')+'</div>':''}
+ ${a.status==='open'&&S.me?`<div class="row"><input id="bid_${a.id}" type="number" placeholder="你的出價"><button onclick="act(()=>api('/api/bid',{auctionId:'${a.id}',amount:$('#bid_${a.id}').value}))">出價</button></div>`:''}
+ ${a.status==='open'&&!S.me?'<p class="muted">登入後才能出價（新成員請先申請帳號）</p>':''}
+ ${cadre&&a.status==='open'?`<button class="alt" onclick="act(()=>api('/api/auction/close',{id:'${a.id}'}))">立即結標</button>`:''}
+ ${S.me&&S.me.role==='admin'?`<button class="danger" onclick="if(confirm('確定刪除這件競標？'))act(()=>api('/api/auction/delete',{id:'${a.id}'}))">刪除</button>`:''}
+ </div>`).join(''):'<div class="card">目前沒有競標物品</div>';
+ $('#app').innerHTML=h;
+}
+function members(){
+ const admin=S.me&&S.me.role==='admin';
+ let h='<h2>成員名單</h2>';
+ if(admin){const pend=S.members.filter(m=>m.status==='pending');
+  if(pend.length)h+='<div class="card"><h3>待審核申請</h3>'+pend.map(m=>`<p>${esc(m.gameName)}（帳號 ${esc(m.username)}）
+  <button onclick="act(()=>api('/api/member/review',{id:'${m.id}',approve:true}))">通過</button>
+  <button class="danger" onclick="act(()=>api('/api/member/review',{id:'${m.id}',approve:false}))">拒絕</button></p>`).join('')+'</div>';}
+ h+='<div class="card"><table><tr><th>遊戲名稱</th><th>職位</th>'+(S.me?'<th>天幣</th><th>元寶</th>':'')+(admin?'<th>管理</th>':'')+'</tr>'+
+ S.members.filter(m=>m.status==='approved'||admin).map(m=>`<tr><td>${esc(m.gameName)}</td><td>${roleName(m.role)}${m.status!=='approved'?'（'+m.status+'）':''}</td>
+ ${S.me?`<td>${m.balance?m.balance['天幣']:''}</td><td>${m.balance?m.balance['元寶']:''}</td>`:''}
+ ${admin?`<td><select onchange="act(()=>api('/api/member/save',{id:'${m.id}',role:this.value}))">
+ ${['member','cadre','admin'].map(r=>`<option value="${r}" ${m.role===r?'selected':''}>${roleName(r)}</option>`).join('')}</select></td>`:''}</tr>`).join('')+'</table></div>';
+ $('#app').innerHTML=h;
+}
+function ledger(){
+ if(!S.me){$('#app').innerHTML='<div class="card">登入後才能看帳務。</div>';return;}
+ let h=`<h2>帳務</h2><div class="card">公會金庫：天幣 ${S.vault['天幣']}｜元寶 ${S.vault['元寶']}</div>`;
+ if(S.me.role==='admin')h+=`<div class="card"><h3>手動記帳（會長）</h3>
+ <select id="l_member"><option value="vault">公會金庫</option>${S.members.filter(m=>m.status==='approved').map(m=>`<option value="${m.id}">${esc(m.gameName)}</option>`).join('')}</select>
+ <div class="row"><select id="l_cur"><option>天幣</option><option>元寶</option></select>
+ <input id="l_amt" type="number" placeholder="金額（負數＝扣款）"></div><input id="l_note" placeholder="備註">
+ <button onclick="act(()=>api('/api/ledger/add',{memberId:$('#l_member').value,currency:$('#l_cur').value,amount:$('#l_amt').value,note:$('#l_note').value}))">記帳</button></div>`;
+ h+='<div class="card"><table><tr><th>時間</th><th>成員</th><th>金額</th><th>類型</th><th>備註</th>'+(S.me.role==='admin'?'<th></th>':'')+'</tr>'+
+ S.ledger.map(l=>`<tr><td>${new Date(l.at).toLocaleString('zh-TW')}</td><td>${esc(l.memberName)}</td><td>${l.amount>0?'+':''}${l.amount} ${l.currency}</td><td>${esc(l.type)}</td><td>${esc(l.note)}</td>
+ ${S.me.role==='admin'?`<td><button class="danger" onclick="act(()=>api('/api/ledger/delete',{id:'${l.id}'}))">刪除</button></td>`:''}</tr>`).join('')+'</table></div>';
+ $('#app').innerHTML=h;
+}
+function history(){
+ $('#app').innerHTML='<h2>歷史紀錄</h2>'+(S.me?'<div class="card">'+S.history.map(x=>`<p>${esc(x.text)}<br><span class="muted">${new Date(x.at).toLocaleString('zh-TW')}</span></p>`).join('')+'</div>':'<div class="card">登入後才能看紀錄。</div>');
+}
+function login(){
+ $('#app').innerHTML=`<div class="card"><h2>登入</h2><input id="li_user" placeholder="帳號">
+ <input id="li_pw" type="password" placeholder="密碼">
+ <button onclick="act(async()=>{await api('/api/login',{username:$('#li_user').value,password:$('#li_pw').value});tab='home';})">登入</button></div>
+ <div class="card"><h2>申請帳號加入公會</h2><input id="r_game" placeholder="遊戲名稱">
+ <input id="r_user" placeholder="自己想的帳號"><input id="r_pw" type="password" placeholder="密碼（至少 6 個字）">
+ <button onclick="act(async()=>{const d=await api('/api/register',{gameName:$('#r_game').value,username:$('#r_user').value,password:$('#r_pw').value});alert(d.message);})">送出申請</button>
+ <p class="muted">送出後請等會長坎離審核，通過後就能登入競標。</p></div>`;
+}
+load();
+</script></body></html>
