@@ -14,10 +14,11 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%271%27%20x2%3D%270%27%20y2%3D%270%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff3d00%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23ff9100%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23ffc400%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%230a0a0c%27%2F%3E%3Cpath%20fill%3D%27url%28%23g%29%27%20d%3D%27M32%203c6%2012%2018%2018%2018%2033a18%2018%200%201%201-36%200c0-10%206-16%2010-24%202%206%204%208%206%2010-1-8%200-14%202-19z%27%2F%3E%3Cpath%20fill%3D%27%23ffe082%27%20d%3D%27M32%2030c4%206%208%209%208%2015a8%208%200%201%201-16%200c0-6%204-9%208-15z%27%2F%3E%3C%2Fsvg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%271%27%20x2%3D%270%27%20y2%3D%270%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff3d00%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23ff9100%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23ffc400%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%230a0a0c%27%2F%3E%3Cpath%20fill%3D%27url%28%23g%29%27%20d%3D%27M32%203c6%2012%2018%2018%2018%2033a18%2018%200%201%201-36%200c0-10%206-16%2010-24%202%206%204%208%206%2010-1-8%200-14%202-19z%27%2F%3E%3Cpath%20fill%3D%27%23ffe082%27%20d%3D%27M32%2030c4%206%208%209%208%2015a8%208%200%201%201-16%200c0-6%204-9%208-15z%27%2F%3E%3C%2Fsvg%3E">
 <style>
+:root{--accent:#f5c451;--accent2:#eda91c}body[data-theme='purple']{--accent:#a78bfa;--accent2:#7c5cff}body[data-theme='green']{--accent:#4ade80;--accent2:#16a34a}
 *{box-sizing:border-box}body{font-family:"Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(1200px 600px at 80% -10%,#2a2110 0,#0a0a0c 55%);background-color:#0a0a0c;color:#f2ead8;margin:0}
 .layout{display:flex;min-height:100vh}
 aside{width:244px;flex:0 0 244px;background:linear-gradient(180deg,#141318,#0e0e11);border-right:1px solid #2c2618;padding:20px 14px;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
-.brand{font-size:22px;font-weight:800;background:linear-gradient(90deg,#ffe9a8,#e8b93c);-webkit-background-clip:text;background-clip:text;color:transparent}.brandsub{color:#a99f83;font-size:13px;margin:5px 0 16px}
+.brand{font-size:22px;font-weight:800;background:linear-gradient(90deg,#ffe9a8,var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}.brandsub{color:#a99f83;font-size:13px;margin:5px 0 16px}
 .navsec{color:#8a7f5c;font-size:12px;letter-spacing:3px;margin:18px 8px 7px}
 aside button{display:block;width:100%;text-align:left;background:transparent;color:#e8e0c8;padding:10px 12px;border-radius:10px;border:1px solid transparent}
 aside button:hover{background:#1e1c16}aside button.on{background:linear-gradient(90deg,#14532d,#1b6b3a);color:#eafff1;font-weight:700;box-shadow:inset 3px 0 0 #4ade80}
@@ -35,49 +36,49 @@ aside .navitems button{padding:9px 12px;font-size:15px}
 .topbar .spacer{flex:1}
 .capsule{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(180deg,#1d1b16,#141310);border:1px solid #4a3d1c;border-radius:999px;padding:8px 16px;font-size:15px;box-shadow:inset 0 1px 0 #ffffff14,0 4px 14px #0008}
 .capsule .who{font-size:12px;color:#b7a97e}
-.capsule b{color:#ffd75e;font-size:17px}.capsule .dot{color:#6d6244}
+.capsule b{color:var(--accent);font-size:17px}.capsule .dot{color:#6d6244}
 #menuBtn{display:none}
-button{background:linear-gradient(180deg,#f7cd55,#dfa91d);color:#1a1400;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;font-size:15px;font-weight:700;box-shadow:0 4px 14px #0007}
+button{background:linear-gradient(180deg,var(--accent),var(--accent2));color:#1a1400;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;font-size:15px;font-weight:700;box-shadow:0 4px 14px #0007}
 button.alt{background:#1c2a38;color:#7fd4f7;border:1px solid #2c4a63;box-shadow:none}button.danger{background:#5a2323;color:#ffb3b3;box-shadow:none}
-button.on{background:linear-gradient(180deg,#ffd75e,#eda91c);color:#161200}button.small{padding:6px 12px;font-size:13px}
+button.on{background:linear-gradient(180deg,var(--accent),var(--accent2));color:#161200}button.small{padding:6px 12px;font-size:13px}
 main{max-width:1120px;margin:auto;padding:22px 20px 90px}
 .card{background:linear-gradient(180deg,#17161a,#121115);border:1px solid #332c1c;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 10px 30px #0009}
 h2{font-size:26px;margin:8px 0 14px}h3{margin:6px 0 12px}
 input,select,textarea{width:100%;padding:11px;margin:6px 0;border-radius:10px;border:1px solid #3d3520;background:#0d0d10;color:#f2ead8;font-size:15px}
-input:focus,select:focus,textarea:focus{outline:1px solid #e8b93c}
-input[type=checkbox]{width:auto;accent-color:#e8b93c}
+input:focus,select:focus,textarea:focus{outline:1px solid var(--accent)}
+input[type=checkbox]{width:auto;accent-color:var(--accent)}
 table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px solid #2a2517;text-align:left;vertical-align:top}
-.price{color:#ffd75e;font-size:21px;font-weight:800}.muted{color:#a99f83;font-size:13px}
+.price{color:var(--accent);font-size:21px;font-weight:800}.muted{color:#a99f83;font-size:13px}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
-.tag{background:#2a2415;color:#ffd75e;border:1px solid #4a3d1c;border-radius:999px;padding:2px 11px;font-size:12px}.up{color:#7ee787}.down{color:#ff9b9b}
+.tag{background:#2a2415;color:var(--accent);border:1px solid #4a3d1c;border-radius:999px;padding:2px 11px;font-size:12px}.up{color:#7ee787}.down{color:#ff9b9b}
 .subnav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0;background:#12131a;border:1px solid #2c2618;border-radius:14px;padding:6px}
 .subnav button{flex:1;background:transparent;color:#b7a97e;box-shadow:none;border-radius:10px;padding:12px 8px}
-.subnav button.on{background:linear-gradient(180deg,#ffd75e,#eda91c);color:#161200}
+.subnav button.on{background:linear-gradient(180deg,var(--accent),var(--accent2));color:#161200}
 .loginwrap{width:460px;max-width:100%;flex:0 1 460px}.loginwrap .card{padding:30px;border-color:#4a3d1c}
 body.authless aside,body.authless .topbar,body.authless #bell{display:none}
 body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;display:flex;flex-direction:column}
 .authlayout{flex:1;display:flex;align-items:center;justify-content:center;gap:7vw;width:100%}
 .authbrand{display:flex;align-items:center;gap:26px;flex:0 1 560px}
 .authbrand .flamebig{width:150px;height:150px;flex:0 0 150px}
-.authbrand h1{font-size:58px;line-height:1.05;margin:0;color:#ffd75e;text-shadow:0 0 22px #ff8a0066,0 0 46px #ff5a0033;letter-spacing:.5px}
+.authbrand h1{font-size:58px;line-height:1.05;margin:0;color:var(--accent);text-shadow:0 0 22px #ff8a0066,0 0 46px #ff5a0033;letter-spacing:.5px}
 .authbrand p{color:#b9c4d6;font-size:19px;margin:16px 0 0;letter-spacing:2px}
 .flamesvg{filter:drop-shadow(0 0 14px rgba(255,106,0,.65))}
 .authfoot{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px 18px;padding:34px 0 8px;color:#9db4c8;font-size:15px}
 .authfoot button{background:none;box-shadow:none;color:#9db4c8;font-weight:400;padding:4px 2px;font-size:15px}
-.authfoot button:hover{color:#ffd75e}
+.authfoot button:hover{color:var(--accent)}
 .authfoot .sep{color:#3d4658}
 .infotext{line-height:1.9;color:#e8e0c8;font-size:16px}
 .infotext p{margin:10px 0}
 .flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;justify-content:center;margin-top:14px}
 .flowstep{flex:1 1 130px;max-width:165px;background:linear-gradient(180deg,#23202e,#17161f);border:1px solid #4a3f2a;border-radius:14px;padding:14px 10px;text-align:center;line-height:1.55}
 .flowstep .ic{font-size:28px;line-height:1.2}
-.flowstep .no{display:inline-block;background:#ffd75e;color:#1a1405;font-weight:900;border-radius:999px;padding:1px 10px;font-size:13px;margin:6px 0}
+.flowstep .no{display:inline-block;background:var(--accent);color:#1a1405;font-weight:900;border-radius:999px;padding:1px 10px;font-size:13px;margin:6px 0}
 .flowstep .tx{font-size:15px;font-weight:700}
-.flowarrow{align-self:center;color:#ffd75e;font-weight:900;font-size:20px}
+.flowarrow{align-self:center;color:var(--accent);font-weight:900;font-size:20px}
 @media(max-width:640px){.flow{flex-direction:column;align-items:center}.flowstep{width:100%;max-width:320px;flex:none}.flowarrow{transform:rotate(90deg)}}
 .authcard{background:linear-gradient(180deg,#191a24,#101118);border:1px solid #35324a;border-radius:24px;padding:38px 34px 30px;box-shadow:0 24px 60px #000c}
 .authgem{text-align:center}.authgem svg{width:42px;height:42px}
-.authtitle{text-align:center;font-size:32px;font-weight:900;margin:8px 0 2px;color:#fff;text-shadow:0 0 16px #e8b93c66}
+.authtitle{text-align:center;font-size:32px;font-weight:900;margin:8px 0 2px;color:#fff;text-shadow:0 0 16px var(--accent)66}
 .authsub{text-align:center;color:#8f8aa3;letter-spacing:6px;font-size:13px;margin-bottom:24px}
 .authcard select{background:#14151f;color:#b9b4c9;border:1px solid #33354a;padding:14px;border-radius:12px}
 .authcard input{background:#eef1f8;color:#16181f;border:1px solid #c9cede;padding:14px;border-radius:12px}
@@ -85,14 +86,14 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 .authbtn{width:100%;padding:16px;font-size:17px;border-radius:12px;margin-top:12px}
 .authlinks{display:flex;justify-content:space-between;gap:8px;margin-top:22px;flex-wrap:wrap}
 .authlinks button{background:none;box-shadow:none;color:#9db4c8;font-weight:400;padding:4px 2px;font-size:15px}
-.authlinks button:hover{color:#ffd75e}
+.authlinks button:hover{color:var(--accent)}
 .authnote{color:#a99f83;font-size:14px;line-height:1.7;margin:12px 2px 0}
 .backlink{background:none;box-shadow:none;color:#9db4c8;font-weight:400;padding:4px 0;margin-top:14px}
 .logintabs{display:flex;gap:8px;margin:14px 0}.logintabs button{flex:1}
-.warnbar{background:linear-gradient(180deg,#5a4300,#3d2d00);border:1px solid #e8b93c;color:#ffe9a8;border-radius:14px;padding:14px 18px;margin:14px 0;font-weight:800;font-size:16px;box-shadow:0 6px 18px #0008}
-.st-ok{color:#7ee787;font-weight:800}.st-warn{color:#ffd75e;font-weight:800}.st-off{color:#ff9b9b;font-weight:800}
-.goldtag{display:inline-block;background:linear-gradient(180deg,#ffd75e,#eda91c);color:#161200;font-weight:800;border-radius:8px;padding:3px 12px;font-size:13px}
-.sectitle{font-size:20px;font-weight:800;border-left:4px solid #e8b93c;padding-left:10px;margin:26px 0 6px}
+.warnbar{background:linear-gradient(180deg,#5a4300,#3d2d00);border:1px solid var(--accent);color:#ffe9a8;border-radius:14px;padding:14px 18px;margin:14px 0;font-weight:800;font-size:16px;box-shadow:0 6px 18px #0008}
+.st-ok{color:#7ee787;font-weight:800}.st-warn{color:var(--accent);font-weight:800}.st-off{color:#ff9b9b;font-weight:800}
+.goldtag{display:inline-block;background:linear-gradient(180deg,var(--accent),var(--accent2));color:#161200;font-weight:800;border-radius:8px;padding:3px 12px;font-size:13px}
+.sectitle{font-size:20px;font-weight:800;border-left:4px solid var(--accent);padding-left:10px;margin:26px 0 6px}
 .empty{border:1.5px dashed #4a3d1c;border-radius:14px;padding:34px;text-align:center;color:#a99f83;margin:14px 0}
 #bell{position:fixed;right:22px;bottom:22px;width:60px;height:60px;border-radius:50%;font-size:26px;z-index:36;padding:0}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:19;display:none}#scrim.open{display:block}
@@ -106,7 +107,7 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 .modal label{display:block;font-weight:700;margin:16px 0 4px}
 .pickrow{display:flex;gap:10px}.pickrow button{flex:1;background:#14161f;color:#cfc7ae;border:1px solid #33354a;box-shadow:none;padding:13px 8px}
 .pickrow button.sel{border:1.5px solid #a06bff;background:#2a2140;color:#fff}
-.pricewrap{position:relative}.pricewrap span{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#ffd75e;font-weight:800}
+.pricewrap{position:relative}.pricewrap span{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--accent);font-weight:800}
 .pricewrap input{padding-right:70px}
 .divbox{max-height:150px;overflow:auto;border:1px solid #33354a;border-radius:12px;padding:8px 14px;margin-top:6px}
 .modalfoot{display:flex;gap:12px;margin-top:22px}.modalfoot button{flex:1;padding:15px;font-size:16px}
@@ -117,7 +118,7 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 .xbtn{float:right;background:transparent;color:#a99f83;box-shadow:none;font-size:20px;padding:2px 8px}
 .bidcard{border:1.5px dashed #8a6d1f;background:linear-gradient(180deg,#17161a,#100f12)}
 .cardtop{display:flex;align-items:center;gap:8px}.cardtop .spacer{flex:1}
-.iconbtn{background:#1c1a14;color:#ffd75e;border:1px solid #4a3d1c;box-shadow:none;padding:5px 10px;font-size:14px;border-radius:8px}
+.iconbtn{background:#1c1a14;color:var(--accent);border:1px solid #4a3d1c;box-shadow:none;padding:5px 10px;font-size:14px;border-radius:8px}
 .iconbtn.del{color:#ffb3b3;border-color:#5a2323}
 .bidtitle{font-size:26px;font-weight:900;margin:12px 0 2px}
 .bossline{color:#cfc7ae;margin:2px 0 10px}
@@ -128,8 +129,8 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 .curcards{display:flex;gap:14px;margin:8px 0 4px}
 .curcard{flex:1;background:#14161f;border:1.5px solid #33354a;border-radius:16px;padding:22px 10px;text-align:center;cursor:pointer;color:#cfc7ae;box-shadow:none}
 .curcard .curname{font-size:17px;font-weight:800;margin-bottom:8px}
-.curcard .curamt{font-size:30px;font-weight:900;color:#ffd75e}
-.curcard.sel{border:2px solid #e8b93c;background:#241d0e;color:#fff;box-shadow:0 0 18px #e8b93c44}
+.curcard .curamt{font-size:30px;font-weight:900;color:var(--accent)}
+.curcard.sel{border:2px solid var(--accent);background:#241d0e;color:#fff;box-shadow:0 0 18px var(--accent)44}
 .cardfoot{display:flex;justify-content:space-between;color:#a99f83;font-size:13px;margin-top:12px}
 @media(max-width:900px){.authlayout{flex-direction:column;gap:30px}.authbrand{flex:none;text-align:center;flex-direction:column;gap:8px}.authbrand .flamebig{width:96px;height:96px;flex-basis:96px}.authbrand h1{font-size:42px}.authbrand p{font-size:16px;margin-top:8px}body.authless main{padding:36px 16px 20px}}
 @media(max-width:820px){aside{position:fixed;left:0;top:0;z-index:25;width:min(82vw,300px);flex:none;transform:translateX(-105%);transition:transform .2s;padding-bottom:40px}aside.open{transform:none;box-shadow:0 0 40px #000}#menuBtn{display:block}main{padding:14px 12px 90px}.capsule{font-size:13px;padding:7px 12px}.drawerclose{display:block!important;width:auto!important;float:right;font-size:20px!important;padding:2px 10px!important}}
@@ -140,7 +141,7 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 <div id="modalOverlay" class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
 <button id="bell" title="通知" onclick="toggleBell()">🔔</button><div id="bellPanel" class="card"></div>
 <script>
-let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',acCur='天幣',acFilter='all',trDays=30,trQ='',trChart=true,navOpen={personal:true,items:true,review:true,manage:true};
+document.body.dataset.theme=localStorage.getItem('flameTheme')||'gold';let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',acCur='天幣',acFilter='all',trDays=30,trQ='',trChart=true,navOpen={personal:true,items:true,review:true,manage:true};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const flameIcon=(id,cls)=>`<svg class="flamesvg ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fg${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d92c00"/><stop offset=".55" stop-color="#ff6a00"/><stop offset="1" stop-color="#ffc21c"/></linearGradient><linearGradient id="fi${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffe98a"/></linearGradient></defs><path fill="url(#fg${id})" d="M53 3c3 15 10 22 18 30 8 8 12 16 12 26 0 21-15 36-33 36S17 80 17 59c0-11 5-19 12-27 2 7 5 11 10 14C36 31 42 15 53 3z"/><path fill="url(#fi${id})" d="M50 42c4 8 13 13 13 23 0 9-6 15-13 15s-13-6-13-15c0-8 6-14 13-23z"/></svg>`;
@@ -305,12 +306,12 @@ function market(){
  const mine=S.me?S.listings.filter(l=>l.sellerId===S.me.id&&['open','pending'].includes(l.status)):[];
  const waitMe=S.me?S.listings.filter(l=>l.status==='pending'&&l.sellerId===S.me.id):[];
  const buying=S.me?S.listings.filter(l=>(l.status==='pending'&&l.buyerId===S.me.id)||(l.status==='open'&&(l.bids||[]).some(b=>b.userId===S.me.id))):[];
- const stat=(n,v,color)=>`<div style="flex:1;min-width:140px;background:#10131d;border:1px solid #232840;border-radius:12px;padding:14px 16px"><div style="color:#8b93a7;font-size:13px">${n}</div><div style="font-size:24px;font-weight:900;color:${color||'#f5c451'}">${v}</div></div>`;
- let h=`<div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1"><div style="font-size:28px;font-weight:900;color:#f5c451">💰 個人掛賣區</div><p style="color:#8b93a7;margin:4px 0 0">血盟內成員間的私人交易市場</p></div>
+ const stat=(n,v,color)=>`<div style="flex:1;min-width:140px;background:#10131d;border:1px solid #232840;border-radius:12px;padding:14px 16px"><div style="color:#8b93a7;font-size:13px">${n}</div><div style="font-size:24px;font-weight:900;color:${color||'var(--accent)'}">${v}</div></div>`;
+ let h=`<div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1"><div style="font-size:28px;font-weight:900;color:var(--accent)">💰 個人掛賣區</div><p style="color:#8b93a7;margin:4px 0 0">血盟內成員間的私人交易市場</p></div>
  ${S.me?`<button class="goldbtn" style="padding:12px 20px;border-radius:10px" onclick="mkForm=!mkForm;render()">＋ 開新掛單</button>`:''}</div>
  <div style="display:flex;gap:12px;flex-wrap:wrap;margin:18px 0">${stat('市場掛單',open.length)}${stat('我在賣',mine.length)}${stat('待我確認',waitMe.length,'#ff6b6b')}${stat('我在買',buying.length,'#7aa2ff')}</div>`;
  if(S.me&&mkForm)h+=`<div class="card"><h3>開新掛單</h3>
- <div style="display:flex;gap:10px;margin-bottom:12px">${[['fixed','💰 固定價'],['bid','🎯 競標']].map(([k,n])=>`<button onclick="mkMode='${k}';render()" style="flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;${mkMode===k?'background:#f5c451;color:#1a1405;border:1px solid #f5c451':'background:#0c0f18;color:#cfd6e4;border:1px solid #2a2f42'}">${n}</button>`).join('')}</div>
+ <div style="display:flex;gap:10px;margin-bottom:12px">${[['fixed','💰 固定價'],['bid','🎯 競標']].map(([k,n])=>`<button onclick="mkMode='${k}';render()" style="flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;${mkMode===k?'background:var(--accent);color:#1a1405;border:1px solid var(--accent)':'background:#0c0f18;color:#cfd6e4;border:1px solid #2a2f42'}">${n}</button>`).join('')}</div>
  <input id="mk_item" placeholder="物品名稱" list="mk_items"><datalist id="mk_items">${S.items.map(i=>`<option value="${esc(i.name)}">`).join('')}</datalist>
  <div class="row"><select id="mk_cur">${curOptions()}</select><input id="mk_price" type="number" min="1" placeholder="${mkMode==='bid'?'起標價':'售價'}"></div>
  <input id="mk_note" placeholder="備註（可留空）">
@@ -324,7 +325,7 @@ function market(){
   else if(l.status==='pending'&&S.me&&l.buyerId===S.me.id)actBtn=`<p style="color:#7aa2ff;font-weight:800">⏳ 已付款凍結 ${fmtN(l.dealPrice||l.price)} ${l.currency}，等賣家確認交付</p>`;
   else if(l.status==='open'&&S.me&&l.sellerId!==S.me.id&&mode==='fixed')actBtn=`<button class="goldbtn" onclick="if(confirm('確定用 ${fmtN(l.price)} ${l.currency} 買下「${esc(l.item)}」？金額會先凍結，賣家確認交付後完成'))act(async()=>{const d=await api('/api/listing/buy',{id:'${l.id}'});alert(d.message);})">購買</button>`;
   else if(l.status==='open'&&S.me&&l.sellerId!==S.me.id&&mode==='bid')actBtn=`<div class="row" style="max-width:420px"><input id="mkbid_${l.id}" type="number" min="1" placeholder="出價（${l.currency}）"><button class="goldbtn" onclick="act(async()=>{const d=await api('/api/listing/bid',{id:'${l.id}',amount:$('#mkbid_${l.id}').value});alert(d.message);})">出價</button></div>`;
-  const bidsHtml=mode==='bid'&&(l.bids||[]).length?`<div style="margin-top:8px">${[...l.bids].sort((a,b)=>b.amount-a.amount).map(b=>`<p style="margin:4px 0">${esc(b.name)} 出價 <b style="color:#f5c451">${fmtN(b.amount)} ${l.currency}</b> <span class="muted">${dt(b.at)}</span>${l.status==='open'&&S.me&&l.sellerId===S.me.id?` <button class="small" onclick="if(confirm('接受 ${esc(b.name)} 的出價 ${fmtN(b.amount)} ${l.currency}？金額會凍結，交付後你再按確認'))act(async()=>{const d=await api('/api/listing/accept',{id:'${l.id}',userId:'${b.userId}'});alert(d.message);})">接受出價</button>`:''}</p>`).join('')}</div>`:'';
+  const bidsHtml=mode==='bid'&&(l.bids||[]).length?`<div style="margin-top:8px">${[...l.bids].sort((a,b)=>b.amount-a.amount).map(b=>`<p style="margin:4px 0">${esc(b.name)} 出價 <b style="color:var(--accent)">${fmtN(b.amount)} ${l.currency}</b> <span class="muted">${dt(b.at)}</span>${l.status==='open'&&S.me&&l.sellerId===S.me.id?` <button class="small" onclick="if(confirm('接受 ${esc(b.name)} 的出價 ${fmtN(b.amount)} ${l.currency}？金額會凍結，交付後你再按確認'))act(async()=>{const d=await api('/api/listing/accept',{id:'${l.id}',userId:'${b.userId}'});alert(d.message);})">接受出價</button>`:''}</p>`).join('')}</div>`:'';
   return `<div class="card mkcard" data-mode="${mode}" data-search="${esc((l.item+' '+l.sellerName).toLowerCase())}"><b style="font-size:18px">${esc(l.item)}</b> <span class="tag">${mode==='bid'?'🎯 競標':'💰 固定價'}</span> <span class="tag">賣家：${esc(l.sellerName)}</span>${l.status==='pending'?'<span class="tag">待確認</span>':''}
   <p class="price">${mode==='bid'?(highest?`目前最高 ${fmtN(highest)} ${l.currency}（起標 ${fmtN(l.price)}）`:`起標價 ${fmtN(l.price)} ${l.currency}`):`${fmtN(l.price)} ${l.currency}`}</p>
   <div class="muted">${dt(l.createdAt)}${l.note?'｜'+esc(l.note):''}</div>${bidsHtml}${actBtn}
@@ -333,7 +334,7 @@ function market(){
  };
  if(mkTab==='market'){
   h+=`<input placeholder="🔍 搜尋道具或賣家..." oninput="const q=this.value.trim().toLowerCase();document.querySelectorAll('.mkcard').forEach(c=>c.style.display=(!q||c.dataset.search.includes(q))&&(mkFilter==='all'||c.dataset.mode===mkFilter)?'':'none')" style="margin-bottom:12px">
-  <div style="display:flex;gap:8px;margin-bottom:14px">${[['all','全部'],['fixed','💰 固定價'],['bid','🎯 競標']].map(([k,n])=>`<button onclick="mkFilter='${k}';render()" style="padding:8px 18px;border-radius:999px;font-weight:800;cursor:pointer;${mkFilter===k?'background:#0c0f18;color:#f5c451;border:1px solid #f5c451':'background:#10131d;color:#8b93a7;border:1px solid #232840'}">${n}</button>`).join('')}</div>`;
+  <div style="display:flex;gap:8px;margin-bottom:14px">${[['all','全部'],['fixed','💰 固定價'],['bid','🎯 競標']].map(([k,n])=>`<button onclick="mkFilter='${k}';render()" style="padding:8px 18px;border-radius:999px;font-weight:800;cursor:pointer;${mkFilter===k?'background:#0c0f18;color:var(--accent);border:1px solid var(--accent)':'background:#10131d;color:#8b93a7;border:1px solid #232840'}">${n}</button>`).join('')}</div>`;
   const list=open.filter(l=>mkFilter==='all'||(l.mode||'fixed')===mkFilter);
   h+=list.length?list.map(card).join(''):`<div style="border:1px dashed #2a2f42;border-radius:14px;padding:56px 20px;text-align:center;color:#8b93a7"><div style="font-size:44px">🛒</div><p>目前沒有掛賣中的商品</p></div>`;
  }else if(mkTab==='mine'){
@@ -357,10 +358,10 @@ function account(){
  const list=mine.filter(l=>l.currency===acCur&&(acFilter==='all'||catOf(l)===acFilter));
  let h=`<div style="font-size:22px;font-weight:900">帳戶概況</div>
  <p class="muted" style="margin:6px 0 14px">${esc(S.me.gameName)}（${roleName(S.me.role)}）｜我的餘額：🪙天幣 ${fmtN(S.me.balance['天幣'])}・💎元寶 ${fmtN(S.me.balance['元寶'])}${attRate!==null?'｜出席率 '+attRate+'%（'+myAtt.filter(a=>a.present).length+'/'+myAtt.length+'）':''}</p>
- <div style="display:flex;gap:8px;margin-bottom:16px">${['天幣','元寶'].map(c=>`<button onclick="acCur='${c}';render()" style="padding:8px 22px;border-radius:999px;font-weight:800;cursor:pointer;${acCur===c?'background:#0c0f18;color:#f5c451;border:1px solid #f5c451':'background:#10131d;color:#8b93a7;border:1px solid #232840'}">${c}</button>`).join('')}</div>
+ <div style="display:flex;gap:8px;margin-bottom:16px">${['天幣','元寶'].map(c=>`<button onclick="acCur='${c}';render()" style="padding:8px 22px;border-radius:999px;font-weight:800;cursor:pointer;${acCur===c?'background:#0c0f18;color:var(--accent);border:1px solid var(--accent)':'background:#10131d;color:#8b93a7;border:1px solid #232840'}">${c}</button>`).join('')}</div>
  <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px">
-  <div style="flex:1;min-width:240px;background:#10131d;border:1px solid #232840;border-top:2px solid #f5c451;border-radius:14px;padding:18px"><div style="color:#8b93a7;font-size:13px">累計分紅金額</div><div style="font-size:28px;font-weight:900;color:#f5c451;margin-top:8px">${fmtN(sumType('競標分紅'))} ${acCur}</div></div>
-  <div style="flex:1;min-width:240px;background:#10131d;border:1px solid #232840;border-top:2px solid #f5c451;border-radius:14px;padding:18px"><div style="color:#8b93a7;font-size:13px">累計分配公積金</div><div style="font-size:28px;font-weight:900;margin-top:8px">${fmtN(sumType('基金分配'))} ${acCur}</div></div>
+  <div style="flex:1;min-width:240px;background:#10131d;border:1px solid #232840;border-top:2px solid var(--accent);border-radius:14px;padding:18px"><div style="color:#8b93a7;font-size:13px">累計分紅金額</div><div style="font-size:28px;font-weight:900;color:var(--accent);margin-top:8px">${fmtN(sumType('競標分紅'))} ${acCur}</div></div>
+  <div style="flex:1;min-width:240px;background:#10131d;border:1px solid #232840;border-top:2px solid var(--accent);border-radius:14px;padding:18px"><div style="color:#8b93a7;font-size:13px">累計分配公積金</div><div style="font-size:28px;font-weight:900;margin-top:8px">${fmtN(sumType('基金分配'))} ${acCur}</div></div>
  </div>
  <input placeholder="搜尋紀錄內容..." oninput="const q=this.value.trim().toLowerCase();let vis=0;document.querySelectorAll('.acrow').forEach(r=>{const show=!q||r.dataset.search.includes(q);r.style.display=show?'':'none';if(show)vis++;});const e=document.getElementById('ac-empty');if(e)e.style.display=vis?'none':'';" style="margin-bottom:14px">
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${cats.map(([k,n])=>`<button onclick="acFilter='${k}';render()" style="padding:8px 18px;border-radius:999px;font-weight:700;cursor:pointer;${acFilter===k?'background:#9fb3a8;color:#10131d;border:1px solid #9fb3a8':'background:#10131d;color:#8b93a7;border:1px solid #232840'}">${n}</button>`).join('')}</div>`;
@@ -572,19 +573,19 @@ function transferPage(){
  const others=approvedMembers().filter(m=>m.id!==S.me.id);
  const bal=c=>fmtN(S.me.balance[c]);
  $('#app').innerHTML=`<div style="max-width:460px;margin:24px auto;background:linear-gradient(180deg,#141824,#10131d);border:1px solid #2a2f42;border-radius:18px;padding:28px 26px;box-shadow:0 18px 50px rgba(0,0,0,.45)">
- <div style="text-align:center;font-size:26px;font-weight:900;color:#f5c451">💸 快速轉帳</div>
+ <div style="text-align:center;font-size:26px;font-weight:900;color:var(--accent)">💸 快速轉帳</div>
  <p style="text-align:center;color:#8b93a7;margin:8px 0 18px">血盟內成員間互轉，送出後立即扣款</p>
  <div style="display:flex;gap:10px;margin-bottom:20px">
-  <div style="flex:1;background:#0c0f18;border:1px solid ${trCur==='天幣'?'#f5c451':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">🪙 我的天幣餘額</div><div style="font-size:22px;font-weight:900;color:#f5c451">${bal('天幣')}</div></div>
-  <div style="flex:1;background:#0c0f18;border:1px solid ${trCur==='元寶'?'#f5c451':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">💎 我的元寶餘額</div><div style="font-size:22px;font-weight:900;color:#f5c451">${bal('元寶')}</div></div>
+  <div style="flex:1;background:#0c0f18;border:1px solid ${trCur==='天幣'?'var(--accent)':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">🪙 我的天幣餘額</div><div style="font-size:22px;font-weight:900;color:var(--accent)">${bal('天幣')}</div></div>
+  <div style="flex:1;background:#0c0f18;border:1px solid ${trCur==='元寶'?'var(--accent)':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">💎 我的元寶餘額</div><div style="font-size:22px;font-weight:900;color:var(--accent)">${bal('元寶')}</div></div>
  </div>
  ${others.length?`<label style="font-weight:800;display:block;margin-bottom:8px">收款對象</label>
  <input id="tr_search" placeholder="🔍 輸入名稱搜尋收款者..." oninput="const q=this.value.trim();[...document.querySelectorAll('#tr_to option')].forEach(o=>o.hidden=q&&!o.textContent.includes(q));const v=[...document.querySelectorAll('#tr_to option')].find(o=>!o.hidden);if(v)$('#tr_to').value=v.value;" style="margin-bottom:8px">
  <select id="tr_to" style="margin-bottom:18px">${others.map(m=>`<option value="${m.id}">${esc(m.gameName)}</option>`).join('')}</select>
  <label style="font-weight:800;display:block;margin-bottom:8px">選擇幣別</label>
- <div style="display:flex;gap:10px;margin-bottom:18px">${['天幣','元寶'].map(c=>`<button onclick="trCur='${c}';render()" style="flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;${trCur===c?'background:#f5c451;color:#1a1405;border:1px solid #f5c451':'background:#0c0f18;color:#cfd6e4;border:1px solid #2a2f42'}">${c==='天幣'?'🪙':'💎'} ${c}</button>`).join('')}</div>
+ <div style="display:flex;gap:10px;margin-bottom:18px">${['天幣','元寶'].map(c=>`<button onclick="trCur='${c}';render()" style="flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;${trCur===c?'background:var(--accent);color:#1a1405;border:1px solid var(--accent)':'background:#0c0f18;color:#cfd6e4;border:1px solid #2a2f42'}">${c==='天幣'?'🪙':'💎'} ${c}</button>`).join('')}</div>
  <label style="font-weight:800;display:block;margin-bottom:8px">轉帳金額 <span style="color:#8b93a7;font-weight:400;font-size:13px">（可用 ${bal(trCur)} ${trCur}）</span></label>
- <div style="display:flex;align-items:center;gap:8px;background:#0c0f18;border:1px solid #2a2f42;border-radius:10px;padding:0 14px;margin-bottom:12px"><span style="color:#f5c451;font-weight:900">$</span><input id="tr_amt" type="number" min="1" placeholder="0" style="border:none;background:transparent;flex:1;padding:14px 0;font-size:17px"></div>
+ <div style="display:flex;align-items:center;gap:8px;background:#0c0f18;border:1px solid #2a2f42;border-radius:10px;padding:0 14px;margin-bottom:12px"><span style="color:var(--accent);font-weight:900">$</span><input id="tr_amt" type="number" min="1" placeholder="0" style="border:none;background:transparent;flex:1;padding:14px 0;font-size:17px"></div>
  <input id="tr_note" placeholder="備註（可留空）" style="margin-bottom:18px">
  <button class="goldbtn" style="width:100%;padding:16px;font-size:17px;border-radius:12px" onclick="const to=$('#tr_to');if(!to.value){alert('請先選收款對象');return;}const amt=Number($('#tr_amt').value);if(!amt||amt<=0){alert('請輸入轉帳金額');return;}if(amt>S.me.balance[trCur]){alert('餘額不足，你只有 '+S.me.balance[trCur]+' '+trCur);return;}if(confirm('確定轉給「'+to.options[to.selectedIndex].textContent+'」'+amt+' '+trCur+'？送出後無法撤回'))act(async()=>{await api('/api/transfer',{toId:to.value,currency:trCur,amount:amt,note:$('#tr_note').value});alert('轉帳完成');})">確認送出</button>
  <p style="text-align:center;color:#8b93a7;font-size:13px;margin:14px 0 0">⚠️ 請確認對象與金額，轉帳後無法撤回</p>`
@@ -604,18 +605,18 @@ function requestPage(kind){
  }
  const reviewers=approvedMembers().filter(m=>['admin','cadre'].includes(m.role)&&m.id!==S.me.id);
  $('#app').innerHTML=`<div style="max-width:460px;margin:24px auto;background:linear-gradient(180deg,#141824,#10131d);border:1px solid #2a2f42;border-radius:18px;padding:28px 26px;box-shadow:0 18px 50px rgba(0,0,0,.45)">
- <div style="text-align:center;font-size:26px;font-weight:900;color:#f5c451">📩 申請領取分紅</div>
+ <div style="text-align:center;font-size:26px;font-weight:900;color:var(--accent)">📩 申請領取分紅</div>
  <p style="text-align:center;color:#8b93a7;margin:8px 0 18px">送出後由幹部／會長審核撥款，凍結金額至審核完成</p>
  <div style="display:flex;gap:10px;margin-bottom:20px">
-  <div style="flex:1;background:#0c0f18;border:1px solid ${wdCur==='天幣'?'#f5c451':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">🪙 我的天幣餘額</div><div style="font-size:22px;font-weight:900;color:#f5c451">${fmtN(S.me.balance['天幣'])}</div></div>
-  <div style="flex:1;background:#0c0f18;border:1px solid ${wdCur==='元寶'?'#f5c451':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">💎 我的元寶餘額</div><div style="font-size:22px;font-weight:900;color:#f5c451">${fmtN(S.me.balance['元寶'])}</div></div>
+  <div style="flex:1;background:#0c0f18;border:1px solid ${wdCur==='天幣'?'var(--accent)':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">🪙 我的天幣餘額</div><div style="font-size:22px;font-weight:900;color:var(--accent)">${fmtN(S.me.balance['天幣'])}</div></div>
+  <div style="flex:1;background:#0c0f18;border:1px solid ${wdCur==='元寶'?'var(--accent)':'#2a2f42'};border-radius:12px;padding:12px;text-align:center"><div style="color:#8b93a7;font-size:13px">💎 我的元寶餘額</div><div style="font-size:22px;font-weight:900;color:var(--accent)">${fmtN(S.me.balance['元寶'])}</div></div>
  </div>
- <label style="font-weight:800;display:block;margin-bottom:8px">審核對象 <span style="background:#3a2f14;color:#f5c451;border-radius:999px;padding:2px 10px;font-size:12px;margin-left:6px">幹部／會長</span></label>
+ <label style="font-weight:800;display:block;margin-bottom:8px">審核對象 <span style="background:#3a2f14;color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12px;margin-left:6px">幹部／會長</span></label>
  <select id="wd_reviewer" style="margin-bottom:18px"><option value="">選擇審核者（不選＝會長審核）</option>${reviewers.map(m=>`<option value="${m.id}">${esc(m.gameName)}（${m.role==='admin'?'會長':'幹部'}）</option>`).join('')}</select>
  <label style="font-weight:800;display:block;margin-bottom:8px">選擇幣別</label>
- <div style="display:flex;gap:10px;margin-bottom:18px">${['天幣','元寶'].map(c=>`<button onclick="wdCur='${c}';render()" style="flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;${wdCur===c?'background:#f5c451;color:#1a1405;border:1px solid #f5c451':'background:#0c0f18;color:#cfd6e4;border:1px solid #2a2f42'}">${c==='天幣'?'🪙':'💎'} ${c}</button>`).join('')}</div>
+ <div style="display:flex;gap:10px;margin-bottom:18px">${['天幣','元寶'].map(c=>`<button onclick="wdCur='${c}';render()" style="flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;${wdCur===c?'background:var(--accent);color:#1a1405;border:1px solid var(--accent)':'background:#0c0f18;color:#cfd6e4;border:1px solid #2a2f42'}">${c==='天幣'?'🪙':'💎'} ${c}</button>`).join('')}</div>
  <label style="font-weight:800;display:block;margin-bottom:8px">提領金額 <span style="color:#8b93a7;font-weight:400;font-size:13px">（可用 ${fmtN(S.me.balance[wdCur])} ${wdCur}）</span></label>
- <div style="display:flex;align-items:center;gap:8px;background:#0c0f18;border:1px solid #2a2f42;border-radius:10px;padding:0 14px;margin-bottom:12px"><span style="color:#f5c451;font-weight:900">$</span><input id="wd_amt" type="number" min="1" placeholder="輸入金額" style="border:none;background:transparent;flex:1;padding:14px 0;font-size:17px"></div>
+ <div style="display:flex;align-items:center;gap:8px;background:#0c0f18;border:1px solid #2a2f42;border-radius:10px;padding:0 14px;margin-bottom:12px"><span style="color:var(--accent);font-weight:900">$</span><input id="wd_amt" type="number" min="1" placeholder="輸入金額" style="border:none;background:transparent;flex:1;padding:14px 0;font-size:17px"></div>
  <input id="wd_note" placeholder="備註（可留空）" style="margin-bottom:18px">
  <button class="goldbtn" style="width:100%;padding:16px;font-size:17px;border-radius:12px" onclick="const amt=Number($('#wd_amt').value);if(!amt||amt<=0){alert('請輸入提領金額');return;}if(amt>S.me.balance[wdCur]){alert('餘額不足，你只有 '+S.me.balance[wdCur]+' '+wdCur);return;}act(async()=>{const d=await api('/api/request/create',{kind:'withdraw',currency:wdCur,amount:amt,note:$('#wd_note').value,reviewerId:$('#wd_reviewer').value});alert(d.message);})">送出申請給幹部</button>
  <p style="text-align:center;color:#8b93a7;font-size:13px;margin:14px 0 0"><span style="color:#2ecc71">●</span> 申請後請靜候審核，撥款會即時通知</p>
@@ -632,8 +633,8 @@ function trendPage(){
  const hi=prices.length?Math.max(...prices):0, lo=prices.length?Math.min(...prices):0;
  let trendTxt='→ —',trendColor='#8b93a7';
  if(prices.length>1&&prices[0]>0){const pct=Math.round((prices[prices.length-1]-prices[0])/prices[0]*100);trendTxt=(pct>0?'↗ +':pct<0?'↘ ':'→ ')+pct+'%';trendColor=pct>0?'#2ecc71':pct<0?'#ff6b6b':'#8b93a7';}
- const stat=(n,v,color)=>`<div style="flex:1;min-width:140px;background:#10131d;border:1px solid #232840;border-radius:12px;padding:14px 16px"><div style="color:#8b93a7;font-size:13px">${n}</div><div style="font-size:24px;font-weight:900;color:${color||'#f5c451'};margin-top:6px">${v}</div></div>`;
- let h=`<div style="text-align:center"><div style="font-size:28px;font-weight:900;color:#f5c451">📒 道具價格走勢</div>
+ const stat=(n,v,color)=>`<div style="flex:1;min-width:140px;background:#10131d;border:1px solid #232840;border-radius:12px;padding:14px 16px"><div style="color:#8b93a7;font-size:13px">${n}</div><div style="font-size:24px;font-weight:900;color:${color||'var(--accent)'};margin-top:6px">${v}</div></div>`;
+ let h=`<div style="text-align:center"><div style="font-size:28px;font-weight:900;color:var(--accent)">📒 道具價格走勢</div>
  <p style="color:#8b93a7;margin:8px 0 20px">追蹤血盟內歷史成交價，決定該不該買／該標多少</p></div>
  <div style="display:flex;align-items:center;gap:8px;background:#0c0f18;border:1px solid #2a2f42;border-radius:12px;padding:0 14px;max-width:520px;margin-bottom:14px"><span>🔍</span><input id="tr_q" value="${esc(trQ)}" placeholder="搜尋道具名稱..." oninput="trSearch(this.value)" style="border:none;background:transparent;flex:1;padding:14px 0;font-size:16px">${trQ?`<button onclick="trQ='';render()" style="background:none;border:none;color:#8b93a7;font-size:18px;cursor:pointer">✕</button>`:''}</div>
  <div style="display:flex;gap:8px;margin-bottom:16px"><div style="flex:1;display:flex;gap:6px;background:#10131d;border:1px solid #232840;border-radius:12px;padding:6px">${[[7,'7 天'],[30,'30 天'],[90,'90 天'],[365,'一年']].map(([d,n])=>`<button onclick="trDays=${d};render()" style="flex:1;padding:11px;border-radius:9px;font-weight:800;cursor:pointer;border:none;${trDays===d?'background:linear-gradient(180deg,#ffd97a,#f5b93f);color:#1a1405':'background:transparent;color:#8b93a7'}">${n}</button>`).join('')}</div>
@@ -644,13 +645,42 @@ function trendPage(){
   const ps=t.points.map(x=>x.price);const mx=Math.max(...ps),mn=Math.min(...ps);
   const bars=trChart?`<div style="display:flex;align-items:flex-end;gap:6px;height:90px;margin:14px 0 6px">${t.points.map(pt=>`<div title="${fmtN(pt.price)} ${t.currency}（${pt.source}）${dt(pt.at)}" style="flex:1;min-width:10px;background:linear-gradient(180deg,#ffd97a,#f5b93f);border-radius:5px 5px 0 0;height:${mx?Math.max(12,Math.round(pt.price/mx*100)):12}%"></div>`).join('')}</div>`:'';
   return `<div class="card"><b style="font-size:18px">${esc(t.item)}</b> <span class="tag">${t.currency}</span>
-  <p class="muted" style="margin:8px 0 0">最近成交 <b style="color:#f5c451">${fmtN(ps[ps.length-1])} ${t.currency}</b>｜平均 ${fmtN(Math.round(ps.reduce((a,b)=>a+b,0)/ps.length))}｜最低 ${fmtN(mn)}–最高 ${fmtN(mx)}｜共 ${ps.length} 筆</p>${bars}
+  <p class="muted" style="margin:8px 0 0">最近成交 <b style="color:var(--accent)">${fmtN(ps[ps.length-1])} ${t.currency}</b>｜平均 ${fmtN(Math.round(ps.reduce((a,b)=>a+b,0)/ps.length))}｜最低 ${fmtN(mn)}–最高 ${fmtN(mx)}｜共 ${ps.length} 筆</p>${bars}
   <div class="muted">${t.points.map(pt=>fmtN(pt.price)+'（'+pt.source+' '+dt(pt.at)+'）').join(' → ')}</div></div>`;
  }).join('');
  $('#app').innerHTML=h;
 }
 
-function settingsPage(){account();}
+function setTheme(t){localStorage.setItem('flameTheme',t);document.body.dataset.theme=t;render();}
+function settingsPage(){
+ if(!S.me)return login();
+ const theme=document.body.dataset.theme||'gold';
+ const row=(label,right)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 20px;border-bottom:1px solid #1c2133"><b>${label}</b><span>${right}</span></div>`;
+ const themes=[['purple','🪶','深藍紫','低調有質感','#7c5cff'],['gold','💎','經典金','原版鑽石風格','#f5c451'],['green','🟢','雪蛇綠','電競高識別','#4ade80']];
+ $('#app').innerHTML=`<div style="max-width:760px;margin:0 auto">
+ <div style="text-align:center"><div style="font-size:28px;font-weight:900;color:var(--accent)">⚙️ 個人設置</div>
+ <p style="color:#8b93a7;margin:8px 0 24px">管理你的個人資訊與血盟成員身分</p></div>
+ <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><b>帳戶</b><span class="muted">個人資料與顯示名稱</span></div>
+ <div style="background:#10131d;border:1px solid #232840;border-radius:14px;overflow:hidden;margin-bottom:26px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 20px;border-bottom:1px solid #1c2133"><b>顯示名稱</b><button onclick="const n=prompt('輸入新的顯示名稱（遊戲名稱）','${esc(S.me.gameName)}');if(n&&n.trim())act(()=>api('/api/profile/save',{gameName:n.trim()}))" style="background:none;box-shadow:none;color:var(--accent);font-weight:900;font-size:16px;padding:0">${esc(S.me.gameName)} ›</button></div>
+  ${row('目前身分',`<span style="border:1px solid #7a2e2e;color:#ff9b9b;background:#2a1414;border-radius:999px;padding:4px 14px;font-weight:800">${S.me.role==='admin'?'會長':roleName(S.me.role)}</span>`)}
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 20px"><b>所屬血盟</b><b style="color:var(--accent)">${esc(S.guild.name)}</b></div>
+ </div>
+ <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><b>🎨 主題色系</b><span class="muted">挑一個喜歡的色調，設定會記住，下次自動套用</span></div>
+ ${themes.map(([k,ic,n,d,c])=>`<button onclick="setTheme('${k}')" style="display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:#10131d;border:1.5px solid ${theme===k?'var(--accent)':'#232840'};border-radius:14px;padding:18px 20px;margin-bottom:12px;cursor:pointer;box-shadow:none;color:#e8ecf4">
+  <span style="width:5px;align-self:stretch;border-radius:3px;background:${c}"></span><span style="font-size:26px">${ic}</span>
+  <span style="flex:1"><b style="font-size:17px;color:${theme===k?'var(--accent)':'#e8ecf4'}">${n}</b><div class="muted" style="margin-top:3px">${d}</div></span>
+  <span style="width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;${theme===k?'background:var(--accent);color:#1a1405;font-weight:900':'border:1.5px solid #333a52;color:transparent'}">✓</span></button>`).join('')}
+ <div class="card" style="margin:26px 0"><h3>修改密碼</h3>
+ <input id="pf_old" type="password" placeholder="舊密碼" autocomplete="current-password"><input id="pf_new" type="password" placeholder="新密碼（至少 6 個字）" autocomplete="new-password">
+ <button class="alt" onclick="act(async()=>{await api('/api/profile/save',{oldPassword:$('#pf_old').value,newPassword:$('#pf_new').value});alert('密碼已更新');})">更改密碼</button></div>
+ <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><b style="color:#ff6b6b">危險區</b><span class="muted">不可逆的操作，請慎重</span></div>
+ <div style="background:#160f14;border:1px solid #4a2430;border-radius:14px;padding:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+  <div style="flex:1;min-width:220px"><b style="color:#ff6b6b;font-size:17px">退出血盟</b><div class="muted" style="margin-top:5px">退出後餘額退回血盟金庫，需要重新申請加入</div></div>
+  ${isAdmin()?'<span style="border:1px solid #333a52;color:#8b93a7;border-radius:999px;padding:7px 16px;font-weight:700">會長無法退出</span>'
+  :`<button class="danger" onclick="if(confirm('確定退出「${esc(S.guild.name)}」？你的天幣 ${fmtN(S.me.balance['天幣'])}、元寶 ${fmtN(S.me.balance['元寶'])} 會退回血盟金庫，重新加入需要會長審核。'))act(async()=>{const d=await api('/api/profile/leave');alert(d.message);tab='home';})">退出血盟</button>`}
+ </div></div>`;
+}
 function attendancePage(){
  const my=S.attendance.filter(a=>a.userId===(S.me&&S.me.id));
  const rate=my.length?Math.round(my.filter(a=>a.present).length/my.length*100):null;
@@ -850,7 +880,7 @@ function paintBidModal(){
   <button class="curcard ${B.currency==='天幣'?'sel':''}" onclick="B.currency='天幣';paintBidModal()"><div class="curname">🪙 天幣</div><div class="curamt">${fmtN(curTian(a))}</div></button>
  </div>
  <p class="muted" style="text-align:center">${a.bids.length?'目前最高價':'起始底價'}：${fmtN(curTian(a))} 天幣／${fmtN(curYuan(a))} 元寶${a.highestBidderName?'（'+esc(a.highestBidderName)+'）':''}</p>
- ${fixed?`<p style="text-align:center;font-size:17px">用 <b style="color:#ffd75e">${fmtN(amt)} ${B.currency}</b> 直接買下（約 ${fmtN(conv)} ${other}）</p>`
+ ${fixed?`<p style="text-align:center;font-size:17px">用 <b style="color:var(--accent)">${fmtN(amt)} ${B.currency}</b> 直接買下（約 ${fmtN(conv)} ${other}）</p>`
  :`<label>你的出價（${B.currency}）</label>
  <div class="pricewrap"><input id="b_amt" type="number" min="0" value="${amt}" oninput="bidConv()"><span>${B.currency}</span></div>
  <p class="muted" id="b_conv">約 ${fmtN(conv)} ${other}｜建議出價 ${fmtN(amt)} ${B.currency}（高於目前最高價）</p>`}
