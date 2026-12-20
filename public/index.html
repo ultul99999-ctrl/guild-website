@@ -425,7 +425,7 @@ function manage(){
  <button onclick="act(async()=>{const ids=[...document.querySelectorAll('.fd_chk:checked')].map(c=>c.value);const d=await api('/api/fund/distribute',{currency:$('#fd_cur').value,total:$('#fd_total').value,note:$('#fd_note').value,memberIds:ids});alert('分配完成，每人 '+d.share+'，共 '+d.count+' 人');})">平均分配</button></div>`;
  if(isAdmin()){
    const names={transfer:'轉帳',withdraw:'申請領取分紅',deposit:'申請入帳',market:'個人掛賣區',trend:'道具走勢',attendance:'出席率',pricing:'物品定價',drops:'掉寶追蹤',fund:'基金分配'};
-   const cadreNames={createAuction:'開單（快速開單、編輯競標、從庫存開標）',settleAuction:'開標／停止出價／結標／標記已繳交',deleteAuction:'刪除競標（未結標）',manageItems:'管理道具（新增／改名／刪除）',manageBosses:'管理首領＋記錄擊殺',manageDrops:'記錄掉寶／刪除庫存',recordAttendance:'記錄出席'};
+   const cadreNames={createAuction:'開單（快速開單、編輯競標、從庫存開標）',settleAuction:'開標／停止出價／結標／標記已繳交',deleteAuction:'刪除競標（未結標）',manageItems:'管理道具（新增／改名／刪除）',manageBosses:'管理首領＋記錄擊殺',manageDrops:'記錄掉寶／刪除庫存'};
    const cadres=S.members.filter(m=>m.role==='cadre'&&m.status==='approved');
    const canAdd=S.members.filter(m=>m.role==='member'&&m.status==='approved');
    h+=`<div class="card" id="sec-feat"><h3>🎛️ 功能權限</h3>
@@ -446,9 +446,9 @@ function manage(){
 function history(){
  if(!S.me){$('#app').innerHTML='<div class="card">登入後才能看紀錄。</div>';return;}
  const closed=S.auctions.filter(a=>a.status==='closed');
- let h='<h2>歷史紀錄／操作日誌</h2>';
+ let h=isAdmin()?'<h2>歷史紀錄／操作日誌</h2>':'<h2>歷史紀錄</h2>';
  if(closed.length)h+='<div class="card"><h3>已結標競標</h3>'+closed.map(a=>`<p>${esc(a.item)}：${a.winnerName?esc(a.winnerName)+' 以 '+a.currentPrice+' '+a.currency+' 得標':'流標'} <span class="muted">${dt(a.settledAt)}</span></p>`).join('')+'</div>';
- h+='<div class="card">'+S.history.map(x=>`<p>${esc(x.text)}<br><span class="muted">${dt(x.at)}${x.actor?'｜操作者：'+esc(x.actor):''}</span></p>`).join('')+'</div>';
+ if(isAdmin())h+='<h3>操作日誌（只有最高管理員看得到）</h3><div class="card">'+(S.history.length?S.history.map(x=>`<p>${esc(x.text)}<br><span class="muted">${dt(x.at)}${x.actor?'｜操作者：'+esc(x.actor):''}</span></p>`).join(''):'<p class="muted">還沒有操作紀錄</p>')+'</div>';
  $('#app').innerHTML=h;
 }
 let loginMode='login',selGuild='';
@@ -545,7 +545,7 @@ function attendancePage(){
  $('#app').innerHTML=`<h2>出席率</h2><div class="card">${rate!==null?`<p class="price">${rate}%</p>`:'<p>還沒有出席紀錄</p>'}
  ${my.map(a=>`<p>${a.date}：${a.present?'出席':'缺席'} ${esc(a.note||'')}</p>`).join('')}
  ${isAdmin()?'<button onclick="go(\'manage\')">去記錄出席</button>':''}</div>`
- +(canDo('recordAttendance')&&!isAdmin()?`<div class="card"><h3>記錄出席（幹部）</h3><input id="at_date2" type="date" value="${new Date().toISOString().slice(0,10)}">${approvedMembers().map(m=>`<p><label><input type="checkbox" class="at_chk2" value="${m.id}" checked> ${esc(m.gameName)} 出席</label></p>`).join('')}<button onclick="act(()=>api('/api/attendance/record',{date:$('#at_date2').value,records:[...document.querySelectorAll('.at_chk2')].map(c=>({userId:c.value,present:c.checked}))}))">儲存出席</button></div>`:'');
+;
 }
 function pricingPage(){
  $('#app').innerHTML='<h2>物品定價（參考價）</h2><div class="card">'+(S.itemPrices.length?'<table><tr><th>物品</th><th>參考價</th><th>備註</th></tr>'+S.itemPrices.map(p=>`<tr><td>${esc(p.item)}</td><td>${p.price} ${p.currency}</td><td>${esc(p.note||'')}</td></tr>`).join('')+'</table>':'尚未設定參考價')+(isAdmin()?'<p><button onclick="go(\'manage\')">設定參考價</button></p>':'')+'</div>';
