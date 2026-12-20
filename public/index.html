@@ -141,7 +141,7 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 <div id="modalOverlay" class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
 <button id="bell" title="通知" onclick="toggleBell()">🔔</button><div id="bellPanel" class="card"></div>
 <script>
-document.body.dataset.theme=localStorage.getItem('flameTheme')||'gold';let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',acCur='天幣',acFilter='all',trDays=30,trQ='',trChart=true,atDays=30,navOpen={personal:true,items:true,review:true,manage:true};
+document.body.dataset.theme=localStorage.getItem('flameTheme')||'gold';let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',acCur='天幣',acFilter='all',trDays=30,trQ='',trChart=true,atDays=30,dpCur='天幣',navOpen={personal:true,items:true,review:true,manage:true};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const flameIcon=(id,cls)=>`<svg class="flamesvg ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fg${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d92c00"/><stop offset=".55" stop-color="#ff6a00"/><stop offset="1" stop-color="#ffc21c"/></linearGradient><linearGradient id="fi${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffe98a"/></linearGradient></defs><path fill="url(#fg${id})" d="M53 3c3 15 10 22 18 30 8 8 12 16 12 26 0 21-15 36-33 36S17 80 17 59c0-11 5-19 12-27 2 7 5 11 10 14C36 31 42 15 53 3z"/><path fill="url(#fi${id})" d="M50 42c4 8 13 13 13 23 0 9-6 15-13 15s-13-6-13-15c0-8 6-14 13-23z"/></svg>`;
@@ -597,10 +597,21 @@ function requestPage(kind){
  const myReq=S.requests.filter(r=>r.userId===S.me.id&&r.kind===kind);
  const myList=myReq.length?`<div style="margin-top:18px">${myReq.map(r=>`<p style="color:#cfd6e4">${fmtN(r.amount)} ${r.currency}${r.reviewerName?'｜審核者 '+esc(r.reviewerName):''} <span class="tag">${r.status==='pending'?'待審核':r.status==='approved'?'已通過':'已拒絕'}</span> <span class="muted">${dt(r.createdAt)} ${esc(r.note||'')}</span></p>`).join('')}</div>`:'';
  if(kind!=='withdraw'){
-  $('#app').innerHTML=`<h2>申請入帳</h2><div class="card"><p class="price">天幣 ${fmtN(S.me.balance['天幣'])}　元寶 ${fmtN(S.me.balance['元寶'])}</p>
-  <div class="row"><select id="rq_cur">${curOptions()}</select><input id="rq_amt" type="number" min="1" placeholder="金額"></div>
-  <input id="rq_note" placeholder="備註">
-  <button onclick="act(async()=>{const d=await api('/api/request/create',{kind:'deposit',currency:$('#rq_cur').value,amount:$('#rq_amt').value,note:$('#rq_note').value});alert(d.message);})">送出申請</button>${myList}</div>`;
+  const reviewers2=approvedMembers().filter(m=>['admin','cadre'].includes(m.role)&&m.id!==S.me.id);
+  $('#app').innerHTML=`<div style="max-width:460px;margin:24px auto;background:linear-gradient(180deg,#141824,#10131d);border:1px solid #2a2f42;border-radius:18px;padding:28px 26px;box-shadow:0 18px 50px rgba(0,0,0,.45)">
+  <div style="text-align:center;font-size:26px;font-weight:900;color:var(--accent)">💰 申請入帳</div>
+  <p style="text-align:center;color:#8b93a7;margin:8px 0 20px">送出後由幹部／會長審核，通過後金額即入帳</p>
+  <label style="font-weight:800;display:block;margin-bottom:8px">審核對象 <span style="background:#3a2f14;color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12px;margin-left:6px">幹部／會長</span></label>
+  <select id="dp_reviewer" style="margin-bottom:18px"><option value="">選擇審核者（不選＝會長審核）</option>${reviewers2.map(m=>`<option value="${m.id}">${esc(m.gameName)}（${m.role==='admin'?'會長':'幹部'}）</option>`).join('')}</select>
+  <label style="font-weight:800;display:block;margin-bottom:8px">選擇幣別</label>
+  <div style="display:flex;gap:10px;margin-bottom:18px">${['天幣','元寶'].map(c=>`<button onclick="dpCur='${c}';render()" style="flex:1;padding:12px;border-radius:10px;font-weight:800;cursor:pointer;${dpCur===c?'background:var(--accent);color:#1a1405;border:1px solid var(--accent)':'background:#0c0f18;color:#cfd6e4;border:1px solid #2a2f42'}">${c==='天幣'?'🪙':'💎'} ${c}</button>`).join('')}</div>
+  <label style="font-weight:800;display:block;margin-bottom:8px">入帳金額</label>
+  <div style="display:flex;align-items:center;gap:8px;background:#0c0f18;border:1px solid #2a2f42;border-radius:10px;padding:0 14px;margin-bottom:12px"><span style="color:var(--accent);font-weight:900">$</span><input id="dp_amt" type="number" min="1" placeholder="輸入金額" style="border:none;background:transparent;flex:1;padding:14px 0;font-size:17px"></div>
+  <input id="dp_note" placeholder="備註（例如：已交給會長 5000 天幣）" style="margin-bottom:18px">
+  <button class="goldbtn" style="width:100%;padding:16px;font-size:17px;border-radius:12px" onclick="const amt=Number($('#dp_amt').value);if(!amt||amt<=0){alert('請輸入入帳金額');return;}act(async()=>{const d=await api('/api/request/create',{kind:'deposit',currency:dpCur,amount:amt,note:$('#dp_note').value,reviewerId:$('#dp_reviewer').value});alert(d.message);})">送出申請給幹部</button>
+  <p style="text-align:center;color:#8b93a7;font-size:13px;margin:14px 0 0"><span style="color:#2ecc71">●</span> 申請後請靜候審核，入帳會即時通知</p>
+  ${myList}
+  </div>`;
   return;
  }
  const reviewers=approvedMembers().filter(m=>['admin','cadre'].includes(m.role)&&m.id!==S.me.id);
