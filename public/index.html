@@ -141,7 +141,7 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 <div id="modalOverlay" class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
 <button id="bell" title="通知" onclick="toggleBell()">🔔</button><div id="bellPanel" class="card"></div>
 <script>
-document.body.dataset.theme=localStorage.getItem('flameTheme')||'gold';let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',acCur='天幣',acFilter='all',trDays=30,trQ='',trChart=true,navOpen={personal:true,items:true,review:true,manage:true};
+document.body.dataset.theme=localStorage.getItem('flameTheme')||'gold';let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',acCur='天幣',acFilter='all',trDays=30,trQ='',trChart=true,atDays=30,navOpen={personal:true,items:true,review:true,manage:true};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const flameIcon=(id,cls)=>`<svg class="flamesvg ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fg${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d92c00"/><stop offset=".55" stop-color="#ff6a00"/><stop offset="1" stop-color="#ffc21c"/></linearGradient><linearGradient id="fi${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffe98a"/></linearGradient></defs><path fill="url(#fg${id})" d="M53 3c3 15 10 22 18 30 8 8 12 16 12 26 0 21-15 36-33 36S17 80 17 59c0-11 5-19 12-27 2 7 5 11 10 14C36 31 42 15 53 3z"/><path fill="url(#fi${id})" d="M50 42c4 8 13 13 13 23 0 9-6 15-13 15s-13-6-13-15c0-8 6-14 13-23z"/></svg>`;
@@ -682,13 +682,36 @@ function settingsPage(){
  </div></div>`;
 }
 function attendancePage(){
- const my=S.attendance.filter(a=>a.userId===(S.me&&S.me.id));
- const rate=my.length?Math.round(my.filter(a=>a.present).length/my.length*100):null;
- $('#app').innerHTML=`<h2>出席率</h2><div class="card">${rate!==null?`<p class="price">${rate}%</p>`:'<p>還沒有出席紀錄</p>'}
- ${my.map(a=>`<p>${a.date}：${a.present?'出席':'缺席'} ${esc(a.note||'')}</p>`).join('')}
- ${isAdmin()?'<button onclick="go(\'manage\')">去記錄出席</button>':canSee('attendanceRecords')?'<button onclick="go(\'manage\')">查看全部出席紀錄</button>':''}</div>`
-;
+ const now=new Date();
+ const from=atDays?new Date(now.getTime()-(atDays-1)*864e5):null;
+ const orders=S.auctions.filter(a=>a.status!=='inventory'&&(!from||Date.parse(a.createdAt)>=from.getTime()));
+ const members=approvedMembers();
+ const rows=members.map(m=>{
+  const attended=orders.filter(a=>!(a.dividendIds&&a.dividendIds.length)||a.dividendIds.includes(m.id)).length;
+  return {m,attended,total:orders.length,rate:orders.length?Math.round(attended/orders.length*100):0};
+ }).sort((a,b)=>b.rate-a.rate||b.attended-a.attended);
+ const fmtD=d=>d.toISOString().slice(0,10);
+ const rangeTxt=atDays?fmtD(from)+' ~ '+fmtD(now):'全部期間';
+ const stat=(n,v)=>`<div style="flex:1;min-width:200px;background:#10131d;border:1px solid #232840;border-radius:12px;padding:16px 18px"><div style="color:#8b93a7;font-size:13px">${n}</div><div style="font-size:21px;font-weight:900;color:var(--accent);margin-top:8px">${v}</div></div>`;
+ $('#app').innerHTML=`<div style="text-align:center"><div style="font-size:28px;font-weight:900;color:var(--accent)">📊 出席率</div>
+ <p style="color:#8b93a7;margin:8px 0 20px">統計每位成員的開單參與情況・全血盟可看</p></div>
+ <div style="display:flex;gap:8px;margin-bottom:16px"><div style="flex:1;display:flex;gap:6px;background:#10131d;border:1px solid #232840;border-radius:12px;padding:6px">${[[7,'近 7 天'],[30,'近 30 天'],[90,'近 90 天'],[0,'全部']].map(([d,n])=>`<button onclick="atDays=${d};render()" style="flex:1;padding:11px;border-radius:9px;font-weight:800;cursor:pointer;border:none;${atDays===d?'background:linear-gradient(180deg,var(--accent),var(--accent2));color:#1a1405':'background:transparent;color:#8b93a7'}">${n}</button>`).join('')}</div>
+ <button title="重新整理" onclick="load()" style="width:52px;border-radius:12px;background:#10131d;border:1px solid #232840;color:#7aa2ff;font-size:19px;cursor:pointer">↻</button></div>
+ <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">${stat('統計範圍',rangeTxt)}${stat('期間總開單',orders.length+' <span style="font-size:14px;color:#8b93a7">張</span>')}${stat('統計人數',members.length+' <span style="font-size:14px;color:#8b93a7">人</span>')}</div>
+ <div style="background:#10131d;border:1px solid #232840;border-radius:14px;overflow:hidden">
+ <div style="display:flex;justify-content:space-between;align-items:baseline;padding:18px 20px 12px"><b style="font-size:18px">出席排行</b><span class="muted">依出席率由高至低</span></div>
+ <div style="display:flex;gap:12px;padding:8px 20px;color:#8b93a7;font-size:13px;border-bottom:1px solid #1c2133"><span style="width:34px">#</span><span style="flex:1">成員</span><span style="width:70px;text-align:center">出席</span><span style="width:70px;text-align:center">總單</span><span style="width:190px;text-align:right">出席率</span></div>
+ ${rows.length?rows.map((r,i)=>`<div style="display:flex;gap:12px;align-items:center;padding:15px 20px;border-bottom:1px solid #141826">
+  <span style="width:34px;font-size:19px">${['🥇','🥈','🥉'][i]||(i+1)}</span>
+  <span style="flex:1"><b>${esc(r.m.gameName)}</b>${r.m.role!=='member'?` <span style="border:1px solid #7a2e2e;color:#ff9b9b;background:#2a1414;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800">${r.m.role==='admin'?'會長':'幹部'}</span>`:''}</span>
+  <span style="width:70px;text-align:center">${r.attended}</span><span style="width:70px;text-align:center;color:#8b93a7">${r.total}</span>
+  <span style="width:190px;display:flex;align-items:center;gap:10px"><span style="flex:1;height:8px;background:#1c2133;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:${r.rate}%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:4px"></span></span><b style="color:var(--accent);width:52px;text-align:right">${r.rate}%</b></span></div>`).join('')
+ :'<p class="muted" style="padding:20px">目前沒有成員資料</p>'}
+ </div>
+ <p class="muted" style="margin-top:12px">出席算法：開單時有勾選分紅成員的單，只有被勾選的人算出席；沒勾選的單全體成員都算出席。</p>
+ ${isAdmin()?'<button class="alt" onclick="go(\'manage\')">去記錄出席（手動出席紀錄）</button>':''}`;
 }
+
 function pricingPage(){
  $('#app').innerHTML='<h2>物品定價（參考價）</h2><div class="card">'+(S.itemPrices.length?'<table><tr><th>物品</th><th>參考價</th><th>備註</th></tr>'+S.itemPrices.map(p=>`<tr><td>${esc(p.item)}</td><td>${p.price} ${p.currency}</td><td>${esc(p.note||'')}</td></tr>`).join('')+'</table>':'尚未設定參考價')+(isAdmin()?'<p><button onclick="go(\'manage\')">設定參考價</button></p>':'')+'</div>';
 }
