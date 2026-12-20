@@ -179,7 +179,6 @@ function nav(){
     +item('history','📜','操作日誌')
     +(isAdmin()?item('manage','🎛️','功能權限','sec-feat'):'')
     +item('manage','📅','出席記錄','sec-att'));
-  if(S.isSuperAdmin)h+='<div class="navsec">總管理</div>'+item('super','👑','總管理後台');
   h+='<div class="navsec">帳號</div>'+item('logout','🚪','登出');
  }else{
   h+='<div class="navsec">帳號</div>'+item('login','🔑','登入／申請帳號')+item('members','👥','成員名單');
@@ -190,30 +189,7 @@ function nav(){
 }
 function goSec(k,id){tab=k;document.querySelector('#sidebar').classList.remove('open');render();const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
 function go(k){if(k==='logout'){act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;document.querySelector('#sidebar').classList.remove('open');render();}
-function render(){nav();if(!S.me){login();return;}({home,auction,market,account,members,ledger,review,manage,history,login,transfer:transferPage,withdraw:()=>requestPage('withdraw'),deposit:()=>requestPage('deposit'),trend:trendPage,settings:settingsPage,attendance:attendancePage,pricing:pricingPage,drops:dropsPage,bosses:bossesPage,super:superPage}[tab]||home)();}
-function superPage(){
- if(!S.isSuperAdmin){$('#app').innerHTML='<div class="card">只有總管理員（第一個建立的血盟最高管理員）可以進總管理後台。</div>';return;}
- const list=S.superGuilds||[];
- const stCls=st=>st==='已停用'?'st-off':st==='即將到期'?'st-warn':'st-ok';
- let h='<h2>👑 總管理後台</h2><p class="muted">所有血盟的到期與停用管理。目前免費使用；到期沒延長會自動停用，資料保留，啟用後馬上恢復。</p>';
- h+='<div class="card"><table><tr><th>血盟</th><th>會長</th><th>成員數</th><th>到期日</th><th>狀態</th><th>操作</th></tr>';
- h+=list.map(g=>`<tr><td><b>${esc(g.name)}</b>${g.isMain?' <span class="tag">總管理</span>':''}</td><td>${esc(g.leader)}</td><td>${g.memberCount} 人${g.pendingCount?`<div class="muted">待審核 ${g.pendingCount}</div>`:''}</td>
- <td>${g.isMain?'永不到期':dt(g.expiresAt)+(g.daysLeft!==null&&g.daysLeft!==undefined?`<div class="muted">${g.daysLeft>0?'剩 '+g.daysLeft+' 天':'已過期 '+(-g.daysLeft)+' 天'}</div>`:'')}</td>
- <td class="${stCls(g.status)}">${esc(g.status)}${g.suspended&&g.status==='已停用'?'<div class="muted">手動停用</div>':''}</td>
- <td>${g.isMain?'<span class="muted">—</span>':`<div class="row" style="gap:6px">
- <button class="small" onclick="superAct('${g.id}','extend30','${esc(g.name)}')">延長 30 天</button>
- <button class="small" onclick="superAct('${g.id}','extend90','${esc(g.name)}')">延長 90 天</button>
- ${g.status==='已停用'?`<button class="small alt" onclick="superAct('${g.id}','activate','${esc(g.name)}')">啟用</button>`
- :`<button class="small danger" onclick="superAct('${g.id}','suspend','${esc(g.name)}')">立即停用</button>`}
- </div>`}</td></tr>`).join('');
- h+='</table></div>';
- $('#app').innerHTML=h;
-}
-async function superAct(id,action,name){
- const label={extend30:'延長 30 天',extend90:'延長 90 天',suspend:'立即停用',activate:'啟用'}[action];
- if(action==='suspend'&&!confirm('確定立即停用「'+name+'」？該血盟所有成員將無法登入，資料會保留。'))return;
- act(async()=>{const d=await api('/api/super/guild-action',{guildId:id,action});alert(d.message||('已'+label));});
-}
+function render(){nav();if(!S.me){login();return;}({home,auction,market,account,members,ledger,review,manage,history,login,transfer:transferPage,withdraw:()=>requestPage('withdraw'),deposit:()=>requestPage('deposit'),trend:trendPage,settings:settingsPage,attendance:attendancePage,pricing:pricingPage,drops:dropsPage,bosses:bossesPage}[tab]||home)();}
 const curOptions=sel=>['天幣','元寶'].map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
 const approvedMembers=()=>S.members.filter(m=>m.status==='approved');
 
@@ -505,7 +481,7 @@ function login(){
   <input id="c_user" placeholder="會長帳號" autocomplete="username">
   <input id="c_pw" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）" autocomplete="new-password">
   <button class="authbtn" onclick="act(async()=>{const d=await api('/api/guild/create',{guildName:$('#c_guild').value,gameName:$('#c_game').value,username:$('#c_user').value,password:$('#c_pw').value});alert(d.message);selGuild=d.guildId;loginMode='login';tab='home';})">建立血盟並登入</button>
-  <p class="authnote">建立後你就是這個血盟的會長／最高管理員，有自己獨立的成員、競標和金庫。目前免費使用，正式收費時會提前公告。使用期限先設定 7 天（第一個建立的血盟永不到期，建立者同時是總管理員），到期前請聯絡坎離延長。成員用「申請加入血盟」選你的血盟申請，你審核通過他們就能進來。</p>
+  <p class="authnote">建立後你就是這個血盟的會長／最高管理員，有自己獨立的成員、競標和金庫。目前免費使用，正式收費時會提前公告。使用期限先設定 7 天，到期前請聯絡坎離延長。成員用「申請加入血盟」選你的血盟申請，你審核通過他們就能進來。</p>
   <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
  }else if(loginMode==='forgot'){
   inner=`<h3 style="text-align:center;margin-top:0">忘記密碼</h3>
