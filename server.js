@@ -86,24 +86,30 @@ function normalizeAuctionPrices(a, guildRate) {
   else setCurrent(a, a.currentPriceBase);
   if (!a.winnerCurrency && a.winnerId) { a.winnerCurrency = a.currency; a.winnerAmount = a.currentPrice; }
 }
-function load() {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    if (Array.isArray(parsed.guilds)) {
-      root = { guilds: parsed.guilds, sessions: parsed.sessions || {}, adminSessions: parsed.adminSessions || {} };
-    } else {
-      // 舊版單一血盟資料：整包搬進「沒有坎可以過」，舊登入狀態一併保留
-      const { sessions, ...rest } = parsed;
-      const g = { id: 'main', ...rest };
-      if (!g.guild) g.guild = { name: '沒有坎可以過', leader: '坎離', game: '天堂經典服' };
-      root = { guilds: [g], sessions: sessions || {}, adminSessions: parsed.adminSessions || {} };
-      Object.values(root.sessions).forEach(sess => { if (!sess.guildId) sess.guildId = 'main'; });
-    }
-  } catch { root = { guilds: [], sessions: {}, adminSessions: {} }; } // 全新安裝不預設血盟，第一個建立血盟的人就是該血盟管理員
+// ---- 資料儲存 ----
+// 有 DATABASE_URL（Neon 免費 Postgres）就存雲端資料庫，重新部署／重啟不會清空；
+// 沒有就存本機 data.json（本機測試用，Render 免費版重啟會清）。
+const DATABASE_URL = process.env.DATABASE_URL || '';
+const STORAGE_MODE = DATABASE_URL ? 'database' : 'file';
+function parseRoot(parsed) {
+  if (parsed && Array.isArray(parsed.guilds)) {
+    return { guilds: parsed.guilds, sessions: parsed.sessions || {}, adminSessions: parsed.adminSessions || {} };
+  }
+  if (parsed && typeof parsed === 'object' && Object.keys(parsed).length) {
+    // 舊版單一血盟資料：整包搬進「沒有坎可以過」，舊登入狀態一併保留
+    const { sessions, ...rest } = parsed;
+    const g = { id: 'main', ...rest };
+    if (!g.guild) g.guild = { name: '沒有坎可以過', leader: '坎離', game: '天堂經典服' };
+    const r = { guilds: [g], sessions: sessions || {}, adminSessions: parsed.adminSessions || {} };
+    Object.values(r.sessions).forEach(sess => { if (!sess.guildId) sess.guildId = 'main'; });
+    return r;
+  }
+  return { guilds: [], sessions: {}, adminSessions: {} }; // 全新安裝不預設血盟，第一個建立血盟的人就是該血盟管理員
+}
+function normalizeRoot() {
   const seen = new Set();
   root.guilds.forEach((g, i) => {
     if (!g.id || seen.has(g.id)) g.id = id(); seen.add(g.id);
-    // 舊資料沒有建立時間：主血盟視為最早建立，其餘照原順序
     if (!g.createdAt || isNaN(Date.parse(g.createdAt)))
       g.createdAt = new Date((g.id === 'main' ? 0 : i + 1) * 1000).toISOString();
     normalizeGuild(g);
@@ -111,14 +117,84 @@ function load() {
   if (!root.sessions || typeof root.sessions !== 'object') root.sessions = {};
   if (!root.adminSessions || typeof root.adminSessions !== 'object') root.adminSessions = {};
   db = mainGuild();
-  save();
+}
+function loadFromFile() {
+  try { return parseRoot(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'))); }
+  catch { return parseRoot(null); }
+}
+// Neon SQL over HTTP：不用裝套件，直接 fetch
+async function neonQuery(query, params) {
+  const host = new URL(DATABASE_URL).hostname;
+  const apiHost = 'api.' + host.split('.').slice(1).join('.');
+  const r = await fetch(`https://${apiHost}/sql`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Neon-Connection-String': DATABASE_URL },
+    body: JSON.stringify({ query, params: params || [] })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('資料庫錯誤：' + (d.message || r.status));
+  return d.rows || [];
+}
+let saveTimer = null, saveWriting = false, savePending = false;
+async function writeToDb() {
+  if (saveWriting) { savePending = true; return; }
+  saveWriting = true;
+  try {
+    await neonQuery(
+      `INSERT INTO flame_state (id, data, updated_at) VALUES (1, $1::jsonb, now())
+       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+      [JSON.stringify(root)]);
+  } catch (e) {
+    console.error('存入資料庫失敗，稍後重試：', e.message);
+    savePending = true;
+    setTimeout(() => { if (savePending) { savePending = false; writeToDb(); } }, 5000);
+  } finally {
+    saveWriting = false;
+    if (savePending) { savePending = false; writeToDb(); }
+  }
 }
 function save() {
-  const tmp = DATA_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(root, null, 2));
-  fs.renameSync(tmp, DATA_FILE);
+  // 本機檔案也寫一份當備份（雲端模式下這份不重要）
+  try {
+    const tmp = DATA_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(root, null, 2));
+    fs.renameSync(tmp, DATA_FILE);
+  } catch {}
+  if (!DATABASE_URL) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeToDb, 200); // 連續操作合併成一次寫入
 }
-load();
+async function initStorage() {
+  if (!DATABASE_URL) {
+    root = loadFromFile(); normalizeRoot(); save();
+    console.log('儲存模式：本機檔案（未設定 DATABASE_URL）');
+    return;
+  }
+  let lastErr;
+  for (let i = 0; i < 5; i++) {
+    try {
+      await neonQuery('CREATE TABLE IF NOT EXISTS flame_state (id int PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())');
+      const rows = await neonQuery('SELECT data FROM flame_state WHERE id = 1');
+      if (rows.length && rows[0].data) {
+        root = parseRoot(rows[0].data);
+        console.log('儲存模式：雲端資料庫，已載入既有資料');
+      } else {
+        root = loadFromFile(); // 第一次接資料庫：把現有檔案資料搬進去
+        console.log('儲存模式：雲端資料庫，第一次建立');
+      }
+      normalizeRoot();
+      await writeToDb();
+      return;
+    } catch (e) {
+      lastErr = e;
+      console.error(`連接資料庫失敗（第 ${i + 1} 次）：`, e.message);
+      await new Promise(r => setTimeout(r, 2000 * (i + 1)));
+    }
+  }
+  // 連不上資料庫就不要用空資料啟動，避免把雲端資料覆蓋掉
+  console.error('無法連接資料庫，停止啟動以保護資料：', lastErr && lastErr.message);
+  process.exit(1);
+}
 
 function hashPw(pw, salt) { return crypto.scryptSync(pw, salt, 64).toString('hex'); }
 function setPw(user, pw) { user.salt = crypto.randomBytes(16).toString('hex'); user.passHash = hashPw(pw, user.salt); }
@@ -254,7 +330,7 @@ function publicState(me, guild) {
   db = guild;
   const logged = true, admin = isAdmin(me), cadre = isCadre(me);
   return {
-    guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features, cadrePerms: db.cadrePerms || {}, visibility: db.visibility || {}, exchangeRate: db.exchangeRate || 100,
+    guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features, cadrePerms: db.cadrePerms || {}, visibility: db.visibility || {}, storage: STORAGE_MODE, exchangeRate: db.exchangeRate || 100,
     expiresAt: db.expiresAt || null, suspended: !!db.suspended,
     daysLeft: guildDaysLeft(db), guildStatus: guildStatus(db),
     hasAdmin: db.users.some(u => u.role === 'admin'),
@@ -992,4 +1068,5 @@ const server = http.createServer(async (req, res) => {
     return err(res, '未知操作');
   } catch (e) { console.error(e); return err(res, '伺服器錯誤，請稍後再試'); }
 });
-server.listen(PORT, () => console.log(`公會網站已啟動，連接埠 ${PORT}`));
+process.on('SIGTERM', async () => { clearTimeout(saveTimer); if (DATABASE_URL) await writeToDb(); process.exit(0); });
+initStorage().then(() => server.listen(PORT, () => console.log(`公會網站已啟動，連接埠 ${PORT}`)));
