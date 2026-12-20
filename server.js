@@ -247,10 +247,11 @@ function publicState(me, guild) {
     daysLeft: guildDaysLeft(db), guildStatus: guildStatus(db),
     hasAdmin: db.users.some(u => u.role === 'admin'),
     me: me ? { id: me.id, gameName: me.gameName, username: me.username, role: me.role, balance: me.balance } : null,
+    // 審核管理／公會管理資料只有最高管理員看得到：非管理員只拿到自己的餘額、帳目與出席
     members: db.users.filter(u => u.status === 'approved' || admin)
-      .map(u => ({ id: u.id, gameName: u.gameName, username: admin ? u.username : undefined, role: u.role, status: u.status, balance: logged ? u.balance : undefined, createdAt: u.createdAt })),
+      .map(u => ({ id: u.id, gameName: u.gameName, username: admin ? u.username : undefined, role: u.role, status: u.status, balance: (admin || u.id === me.id) ? u.balance : undefined, createdAt: u.createdAt })),
     auctions: db.auctions.map(a => ({ ...a, createdByName: a.createdBy ? nameOf(a.createdBy) : '', highestBidderName: a.highestBidderId ? nameOf(a.highestBidderId) : null, winnerName: a.winnerId ? nameOf(a.winnerId) : null, bids: a.bids.map(b => ({ ...b, name: nameOf(b.userId) })) })),
-    ledger: logged ? db.ledger.map(l => ({ ...l, memberName: nameOf(l.memberId) })) : [],
+    ledger: db.ledger.filter(l => admin || l.memberId === me.id).map(l => ({ ...l, memberName: nameOf(l.memberId) })),
     history: logged ? db.history : [],
     announcements: db.announcements,
     requests: logged ? db.requests.filter(r => admin || r.userId === me.id).map(r => ({ ...r, userName: nameOf(r.userId) })) : [],
@@ -262,7 +263,7 @@ function publicState(me, guild) {
       ? db.orderTemplates.filter(t => t.userId === me.id)
       : db.auctions.filter(a => a.createdBy === me.id).map(a => ({ id: 'auction:' + a.id, item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, startPriceTian: a.startPriceTian, startPriceYuan: a.startPriceYuan, rate: a.rate, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], bossId: a.bossId || null, bossName: a.bossName || '', timing: a.status === 'inventory' ? 'stock' : 'now', createdAt: a.createdAt }))) : [],
     drops: logged ? db.drops.map(d => ({ ...d, foundByName: d.foundById ? nameOf(d.foundById) : (d.foundByName || '') })) : [],
-    attendance: logged ? db.attendance.filter(a => cadre || a.userId === me.id).map(a => ({ ...a, userName: nameOf(a.userId) })) : [],
+    attendance: db.attendance.filter(a => admin || a.userId === me.id).map(a => ({ ...a, userName: nameOf(a.userId) })),
     trend: logged && db.features.trend ? priceTrend() : []
   };
 }
