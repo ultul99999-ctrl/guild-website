@@ -140,7 +140,7 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 <div id="modalOverlay" class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
 <button id="bell" title="通知" onclick="toggleBell()">🔔</button><div id="bellPanel" class="card"></div>
 <script>
-let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',navOpen={personal:true,items:true,review:true,manage:true};
+let S=null,tab='home',auctionFilter='open',trCur='天幣',wdCur='天幣',mkTab='market',mkFilter='all',mkForm=false,mkMode='fixed',acCur='天幣',acFilter='all',navOpen={personal:true,items:true,review:true,manage:true};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const flameIcon=(id,cls)=>`<svg class="flamesvg ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fg${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d92c00"/><stop offset=".55" stop-color="#ff6a00"/><stop offset="1" stop-color="#ffc21c"/></linearGradient><linearGradient id="fi${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffe98a"/></linearGradient></defs><path fill="url(#fg${id})" d="M53 3c3 15 10 22 18 30 8 8 12 16 12 26 0 21-15 36-33 36S17 80 17 59c0-11 5-19 12-27 2 7 5 11 10 14C36 31 42 15 53 3z"/><path fill="url(#fi${id})" d="M50 42c4 8 13 13 13 23 0 9-6 15-13 15s-13-6-13-15c0-8 6-14 13-23z"/></svg>`;
@@ -351,26 +351,28 @@ function account(){
  const myReq=S.requests.filter(r=>r.userId===S.me.id);
  const myAtt=S.attendance.filter(a=>a.userId===S.me.id);
  const attRate=myAtt.length?Math.round(myAtt.filter(a=>a.present).length/myAtt.length*100):null;
- let h=`<h2>我的帳戶</h2><div class="card"><p class="price">天幣 ${S.me.balance['天幣']}　元寶 ${S.me.balance['元寶']}</p>
- <p class="muted">${esc(S.me.gameName)}（${roleName(S.me.role)}）${attRate!==null?'｜出席率 '+attRate+'%（'+myAtt.filter(a=>a.present).length+'/'+myAtt.length+'）':''}</p></div>`;
- if(feat('transfer'))h+=`<div class="card"><h3>轉帳給成員</h3>
- <select id="tr_to">${approvedMembers().filter(m=>m.id!==S.me.id).map(m=>`<option value="${m.id}">${esc(m.gameName)}</option>`).join('')}</select>
- <div class="row"><select id="tr_cur">${curOptions()}</select><input id="tr_amt" type="number" placeholder="金額"></div>
- <input id="tr_note" placeholder="備註（可留空）">
- <button onclick="act(async()=>{await api('/api/transfer',{toId:$('#tr_to').value,currency:$('#tr_cur').value,amount:$('#tr_amt').value,note:$('#tr_note').value});alert('轉帳完成');})">轉帳</button></div>`;
- if(feat('withdraw')||feat('deposit'))h+=`<div class="card"><h3>申請領取分紅／申請入帳</h3>
- <select id="rq_kind">${feat('withdraw')?'<option value="withdraw">申請領取分紅</option>':''}${feat('deposit')?'<option value="deposit">申請入帳</option>':''}</select>
- <div class="row"><select id="rq_cur">${curOptions()}</select><input id="rq_amt" type="number" placeholder="金額"></div>
- <input id="rq_note" placeholder="備註（例如：已交給會長 5000 天幣）">
- <button onclick="act(async()=>{const d=await api('/api/request/create',{kind:$('#rq_kind').value,currency:$('#rq_cur').value,amount:$('#rq_amt').value,note:$('#rq_note').value});alert(d.message);})">送出申請</button>
- ${myReq.length?'<h4>我的申請</h4>'+myReq.map(r=>`<p>${r.kind==='withdraw'?'領取分紅':'入帳'} ${r.amount} ${r.currency} <span class="tag">${r.status==='pending'?'待審核':r.status==='approved'?'已通過':'已拒絕'}</span> <span class="muted">${dt(r.createdAt)} ${esc(r.note||'')}</span></p>`).join(''):''}</div>`;
+ const sumType=t=>mine.filter(l=>l.currency===acCur&&l.type===t&&l.amount>0).reduce((a,l)=>a+l.amount,0);
+ const cats=[['all','全部紀錄',null],['transfer','轉帳',['轉帳收入','轉帳支出']],['withdraw','提領',['領取分紅']],['bonus','一般分紅',['競標分紅']],['guildBonus','血盟分紅',['基金分配']],['buy','購買',['掛賣購買']],['sell','販售',['掛賣售出']],['bid','競標',['競標得標']],['deposit','入帳',['申請入帳','手動記帳']]];
+ const catOf=l=>{const c=cats.find(c=>c[2]&&c[2].includes(l.type));return c?c[0]:'other';};
+ const list=mine.filter(l=>l.currency===acCur&&(acFilter==='all'||catOf(l)===acFilter));
+ let h=`<div style="font-size:22px;font-weight:900">帳戶概況</div>
+ <p class="muted" style="margin:6px 0 14px">${esc(S.me.gameName)}（${roleName(S.me.role)}）｜我的餘額：🪙天幣 ${fmtN(S.me.balance['天幣'])}・💎元寶 ${fmtN(S.me.balance['元寶'])}${attRate!==null?'｜出席率 '+attRate+'%（'+myAtt.filter(a=>a.present).length+'/'+myAtt.length+'）':''}</p>
+ <div style="display:flex;gap:8px;margin-bottom:16px">${['天幣','元寶'].map(c=>`<button onclick="acCur='${c}';render()" style="padding:8px 22px;border-radius:999px;font-weight:800;cursor:pointer;${acCur===c?'background:#0c0f18;color:#f5c451;border:1px solid #f5c451':'background:#10131d;color:#8b93a7;border:1px solid #232840'}">${c}</button>`).join('')}</div>
+ <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px">
+  <div style="flex:1;min-width:240px;background:#10131d;border:1px solid #232840;border-top:2px solid #f5c451;border-radius:14px;padding:18px"><div style="color:#8b93a7;font-size:13px">累計分紅金額</div><div style="font-size:28px;font-weight:900;color:#f5c451;margin-top:8px">${fmtN(sumType('競標分紅'))} ${acCur}</div></div>
+  <div style="flex:1;min-width:240px;background:#10131d;border:1px solid #232840;border-top:2px solid #f5c451;border-radius:14px;padding:18px"><div style="color:#8b93a7;font-size:13px">累計分配公積金</div><div style="font-size:28px;font-weight:900;margin-top:8px">${fmtN(sumType('基金分配'))} ${acCur}</div></div>
+ </div>
+ <input placeholder="搜尋紀錄內容..." oninput="const q=this.value.trim().toLowerCase();let vis=0;document.querySelectorAll('.acrow').forEach(r=>{const show=!q||r.dataset.search.includes(q);r.style.display=show?'':'none';if(show)vis++;});const e=document.getElementById('ac-empty');if(e)e.style.display=vis?'none':'';" style="margin-bottom:14px">
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${cats.map(([k,n])=>`<button onclick="acFilter='${k}';render()" style="padding:8px 18px;border-radius:999px;font-weight:700;cursor:pointer;${acFilter===k?'background:#9fb3a8;color:#10131d;border:1px solid #9fb3a8':'background:#10131d;color:#8b93a7;border:1px solid #232840'}">${n}</button>`).join('')}</div>`;
+ h+=list.length?`<div class="card" style="padding:6px 18px">${list.map(l=>`<div class="acrow" data-search="${esc((l.type+' '+(l.note||'')).toLowerCase())}" style="display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #1c2133"><div style="flex:1"><b>${esc(l.type)}</b>${l.note?' <span class="muted">'+esc(l.note)+'</span>':''}<div class="muted" style="font-size:13px">${dt(l.at)}</div></div><b style="color:${l.amount>0?'#2ecc71':'#ff6b6b'};font-size:17px">${l.amount>0?'+':''}${fmtN(l.amount)} ${l.currency}</b></div>`).join('')}
+ <div id="ac-empty" style="display:none;border:1px dashed #2a2f42;border-radius:14px;padding:44px 20px;text-align:center;color:#8b93a7;margin:14px 0"><div style="font-size:38px">📁</div><p>找不到符合條件的紀錄</p></div></div>`
+ :`<div style="border:1px dashed #2a2f42;border-radius:14px;padding:56px 20px;text-align:center;color:#8b93a7"><div style="font-size:40px">📁</div><p>找不到符合條件的紀錄</p></div>`;
+ if(myReq.length)h+='<div class="card"><h3>我的申請</h3>'+myReq.map(r=>`<p>${r.kind==='withdraw'?'領取分紅':'入帳'} ${fmtN(r.amount)} ${r.currency} <span class="tag">${r.status==='pending'?'待審核':r.status==='approved'?'已通過':'已拒絕'}</span> <span class="muted">${dt(r.createdAt)} ${esc(r.note||'')}</span></p>`).join('')+'</div>';
  if(feat('attendance'))h+='<div class="card"><h3>我的出席紀錄</h3>'+(myAtt.length?myAtt.map(a=>`<p>${a.date}：${a.present?'出席':'缺席'} ${esc(a.note||'')}</p>`).join(''):'<p class="muted">還沒有出席紀錄</p>')+'</div>';
  h+=`<div class="card"><h3>個人設置</h3><input id="pf_game" value="${esc(S.me.gameName)}" placeholder="遊戲名稱">
  <button class="alt" onclick="act(()=>api('/api/profile/save',{gameName:$('#pf_game').value}))">儲存遊戲名稱</button>
  <input id="pf_old" value="" type="password" placeholder="舊密碼" autocomplete="current-password"><input id="pf_new" value="" type="password" placeholder="新密碼（至少 6 個字）" autocomplete="new-password">
  <button class="alt" onclick="act(async()=>{await api('/api/profile/save',{oldPassword:$('#pf_old').value,newPassword:$('#pf_new').value});alert('密碼已更新');})">更改密碼</button></div>`;
- h+='<h3>我的帳目明細</h3><div class="card"><table><tr><th>時間</th><th>金額</th><th>類型</th><th>備註</th></tr>'+
- (mine.length?mine.map(l=>`<tr><td>${dt(l.at)}</td><td>${l.amount>0?'+':''}${l.amount} ${l.currency}</td><td>${esc(l.type)}</td><td>${esc(l.note)}</td></tr>`).join(''):'<tr><td colspan="4">還沒有帳目</td></tr>')+'</table></div>';
  $('#app').innerHTML=h;
 }
 
