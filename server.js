@@ -617,6 +617,16 @@ const server = http.createServer(async (req, res) => {
       log(`${me.gameName} 申請${kind === 'withdraw' ? '領取分紅' : '入帳'} ${amount} ${b.currency}${reviewer ? '，審核者 ' + reviewer.gameName : ''}，待審核${frozen ? '（金額已凍結）' : ''}。`, me.gameName); save();
       return send(res, 200, { ok: true, message: reviewer ? `申請已送出，等 ${reviewer.gameName} 審核。` : '申請已送出，等會長審核。' });
     }
+    // 退出血盟：餘額退回血盟金庫，帳號回到待審核（重新申請加入需會長審核）；會長無法退出
+    if (p === '/api/profile/leave') {
+      if (isAdmin(me)) return err(res, '會長無法退出血盟');
+      CUR.forEach(c => { if (me.balance[c] > 0) { adjust('vault', c, me.balance[c]); addLedger(me.id, c, -me.balance[c], '退出血盟', '餘額退回血盟金庫'); } me.balance[c] = 0; });
+      me.status = 'pending'; me.role = 'member';
+      const token = parseCookies(req).sid;
+      if (token) delete root.sessions[crypto.createHash('sha256').update(token).digest('hex')];
+      log(`${me.gameName} 退出血盟，餘額已退回血盟金庫。`, me.gameName); save();
+      return send(res, 200, { ok: true, message: '已退出血盟，餘額退回血盟金庫。想重新加入請再登入申請、等會長審核。' }, { 'Set-Cookie': 'sid=; HttpOnly; Path=/; Max-Age=0' });
+    }
     // 個人設置：改遊戲名稱、改密碼
     if (p === '/api/profile/save') {
       if (b.gameName) { me.gameName = String(b.gameName).slice(0, 30); }
