@@ -111,6 +111,11 @@ body.authless main{max-width:1240px;padding:6vh 28px 28px;min-height:100vh;displ
 .detail .drow{display:flex;justify-content:space-between;gap:16px;padding:5px 0;color:#a99f83}
 .detail .drow b{color:#f2ead8;text-align:right}
 .goldbtn{width:100%;padding:15px;font-size:17px;margin-top:14px}
+.curcards{display:flex;gap:14px;margin:8px 0 4px}
+.curcard{flex:1;background:#14161f;border:1.5px solid #33354a;border-radius:16px;padding:22px 10px;text-align:center;cursor:pointer;color:#cfc7ae;box-shadow:none}
+.curcard .curname{font-size:17px;font-weight:800;margin-bottom:8px}
+.curcard .curamt{font-size:30px;font-weight:900;color:#ffd75e}
+.curcard.sel{border:2px solid #e8b93c;background:#241d0e;color:#fff;box-shadow:0 0 18px #e8b93c44}
 .cardfoot{display:flex;justify-content:space-between;color:#a99f83;font-size:13px;margin-top:12px}
 @media(max-width:900px){.authlayout{flex-direction:column;gap:30px}.authbrand{flex:none;text-align:center;flex-direction:column;gap:8px}.authbrand .flamebig{width:96px;height:96px;flex-basis:96px}.authbrand h1{font-size:42px}.authbrand p{font-size:16px;margin-top:8px}body.authless main{padding:36px 16px 20px}}
 @media(max-width:820px){aside{position:fixed;left:0;top:0;z-index:20;transform:translateX(-100%);transition:.2s}aside.open{transform:none;box-shadow:0 0 40px #000}#menuBtn{display:block}main{padding:14px 12px 90px}.capsule{font-size:13px;padding:7px 12px}}
@@ -128,6 +133,11 @@ const flameIcon=(id,cls)=>`<svg class="flamesvg ${cls||''}" viewBox="0 0 100 100
 const roleName=r=>({admin:'最高管理員',cadre:'幹部',member:'成員'})[r]||r;
 const statusName=s=>({approved:'正常',pending:'待審核',disabled:'停用',rejected:'已拒絕'})[s]||s;
 const dt=s=>s?new Date(s).toLocaleString('zh-TW'):'';
+const dt2=s=>{if(!s)return'—';const d=new Date(s),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'/'+z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes());};
+const fmtN=n=>{const v=Math.round(Number(n||0)*100)/100;return Number.isInteger(v)?v.toLocaleString('en-US'):String(v);};
+const rateOf=a=>(a&&Number(a.rate)>0)?Number(a.rate):(Number(S&&S.exchangeRate)>0?Number(S.exchangeRate):100);
+const curTian=a=>a.currentPriceTian!==undefined?a.currentPriceTian:(a.currency==='元寶'?Math.round(a.currentPrice*rateOf(a)*100)/100:a.currentPrice);
+const curYuan=a=>a.currentPriceYuan!==undefined?a.currentPriceYuan:(a.currency==='元寶'?a.currentPrice:Math.round(a.currentPrice/rateOf(a)*100)/100);
 const isAdmin=()=>S.me&&S.me.role==='admin';
 const isCadre=()=>S.me&&(S.me.role==='admin'||S.me.role==='cadre');
 const feat=k=>!S.features||S.features[k]!==false;
@@ -183,7 +193,7 @@ function superPage(){
  if(!S.isSuperAdmin){$('#app').innerHTML='<div class="card">只有總管理員（主血盟最高管理員）可以進總管理後台。</div>';return;}
  const list=S.superGuilds||[];
  const stCls=st=>st==='已停用'?'st-off':st==='即將到期'?'st-warn':'st-ok';
- let h='<h2>👑 總管理後台</h2><p class="muted">所有血盟的到期與停用管理。收到續費（一個月 300 元／3 個月 800 元／半年 1,500 元）後按延長；到期沒付會自動停用，資料保留，啟用後馬上恢復。</p>';
+ let h='<h2>👑 總管理後台</h2><p class="muted">所有血盟的到期與停用管理。目前免費使用；到期沒延長會自動停用，資料保留，啟用後馬上恢復。</p>';
  h+='<div class="card"><table><tr><th>血盟</th><th>會長</th><th>成員數</th><th>到期日</th><th>狀態</th><th>操作</th></tr>';
  h+=list.map(g=>`<tr><td><b>${esc(g.name)}</b>${g.isMain?' <span class="tag">主血盟</span>':''}</td><td>${esc(g.leader)}</td><td>${g.memberCount} 人${g.pendingCount?`<div class="muted">待審核 ${g.pendingCount}</div>`:''}</td>
  <td>${g.isMain?'永不到期':dt(g.expiresAt)+(g.daysLeft!==null&&g.daysLeft!==undefined?`<div class="muted">${g.daysLeft>0?'剩 '+g.daysLeft+' 天':'已過期 '+(-g.daysLeft)+' 天'}</div>`:'')}</td>
@@ -208,7 +218,7 @@ const approvedMembers=()=>S.members.filter(m=>m.status==='approved');
 function home(){
  const open=S.auctions.filter(a=>a.status==='open');
  let h=`<h2 style="font-size:32px">${esc(S.guild.name)} 公會大廳</h2>`;
- if(S.expiresAt&&S.daysLeft!==null&&S.daysLeft!==undefined&&S.daysLeft<=3&&S.daysLeft>0)h+=`<div class="warnbar">⚠️ 血盟即將到期，剩 ${S.daysLeft} 天（到期日 ${dt(S.expiresAt)}），請聯絡坎離續費（一個月 300 元），到期後將無法登入。</div>`;
+ if(S.expiresAt&&S.daysLeft!==null&&S.daysLeft!==undefined&&S.daysLeft<=3&&S.daysLeft>0)h+=`<div class="warnbar">⚠️ 血盟即將到期，剩 ${S.daysLeft} 天（到期日 ${dt(S.expiresAt)}），請聯絡坎離延長使用期限，到期後將無法登入。目前免費使用，正式收費時會提前公告。</div>`;
  else if(S.expiresAt)h+=`<p class="muted">血盟到期日：${dt(S.expiresAt)}（剩 ${S.daysLeft} 天）</p>`;
  if(!S.hasAdmin)h+=`<div class="card"><span class="goldtag">第一次使用</span><h3 style="margin-top:10px">建立最高管理員帳號</h3>
  <input id="a_game" value="坎離" placeholder="遊戲名稱"><input id="a_user" value="坎離" placeholder="帳號">
@@ -231,7 +241,10 @@ function home(){
  <input id="an_t" placeholder="公告標題"><textarea id="an_b" placeholder="公告內容"></textarea>
  <button onclick="act(()=>api('/api/announcement/save',{title:$('#an_t').value,body:$('#an_b').value}))">發布公告</button>
  <div class="row"><input id="g_name" value="${esc(S.guild.name)}"><input id="g_leader" value="${esc(S.guild.leader)}"><input id="g_game" value="${esc(S.guild.game)}"></div>
- <button class="alt" onclick="act(()=>api('/api/guild/save',{name:$('#g_name').value,leader:$('#g_leader').value,game:$('#g_game').value}))">儲存公會資料</button></div>`;
+ <label style="display:block;font-weight:700;margin:10px 0 2px">預設匯率（1 元寶 = 幾天幣）</label>
+ <input id="g_rate" type="number" min="0" step="any" value="${S.exchangeRate||100}">
+ <p class="muted">開單只填一種價格時，用這個匯率自動換算另一種；兩種都填就用兩種價格算換算率。</p>
+ <button class="alt" onclick="act(()=>api('/api/guild/save',{name:$('#g_name').value,leader:$('#g_leader').value,game:$('#g_game').value,exchangeRate:$('#g_rate').value}))">儲存公會資料</button></div>`;
  $('#app').innerHTML=h;
 }
 
@@ -245,14 +258,14 @@ function auctionCard(a){
  const canEdit=isCadre()&&a.status!=='closed';
  const canDel=a.status==='closed'?isAdmin():isCadre();
  const loc=a.location==='warehouse'?'🏰 已繳倉庫':a.location==='given'?'🎁 道具給 '+(a.locationName||'XXX')+' 了':'🧍 在我身上';
- const priceRow=c=>a.currency===c?`<div class="drow"><span>${c}價格</span><b>${a.currentPrice} ${c}</b></div>`:`<div class="drow"><span>${c}價格</span><b>—</b></div>`;
+ const priceRow=c=>`<div class="drow"><span>${c}價格</span><b>${fmtN(c==='元寶'?curYuan(a):curTian(a))}</b></div>`;
+ const bidderNames=[...new Set(a.bids.map(b=>b.name).filter(Boolean))];
  let foot='';
  if(a.endsAt&&a.status==='open'){const ms=Date.parse(a.endsAt)-Date.now();foot=ms>0?'⏳ 剩餘 '+Math.floor(ms/36e5)+' 小時 '+Math.floor(ms%36e5/6e4)+' 分':'⏳ 已到結標時間';}
  else foot='⏳ 建立於 '+dt(a.createdAt);
  let action='';
- if(a.status==='open'&&S.me&&mine)action=`<button class="goldbtn" onclick="if(confirm('確定撤銷你對「${esc(a.item)}」的出價？'))act(()=>api('/api/bid/withdraw',{auctionId:'${a.id}'}))">已參與（撤銷出價）</button>`;
- else if(a.status==='open'&&S.me&&a.mode==='fixed')action=`<button class="goldbtn" onclick="if(confirm('確定用固定金額 ${a.startPrice} ${a.currency} 買下「${esc(a.item)}」？'))act(()=>api('/api/bid',{auctionId:'${a.id}',amount:${a.startPrice}}))">以 ${a.startPrice} ${a.currency} 直接買下</button>`;
- else if(a.status==='open'&&S.me)action=`<div class="row" style="margin-top:12px"><input id="bid_${a.id}" type="number" placeholder="你的出價（至少 ${a.bids.length?a.currentPrice+a.minIncrement:a.startPrice}）"></div><button class="goldbtn" onclick="act(()=>api('/api/bid',{auctionId:'${a.id}',amount:$('#bid_${a.id}').value}))">出價</button>`;
+ if(a.status==='open'&&S.me)action=`<button class="goldbtn" onclick="openBidModal('${a.id}')">我要標此物品</button>`
+  +(mine?`<p><button class="alt" style="width:100%" onclick="if(confirm('確定撤銷你對「${esc(a.item)}」的出價？'))act(()=>api('/api/bid/withdraw',{auctionId:'${a.id}'}))">已參與（撤銷出價）</button></p>`:'');
  else if(a.status==='open')action='<p class="muted">登入後才能出價（新成員請先申請帳號）</p>';
  else if(a.status==='inventory'&&isCadre())action=`<button class="goldbtn" onclick="openModal('${a.id}')">從庫存開標</button>`;
  else if(a.status==='pending_settle'&&isCadre())action=`<button class="goldbtn" onclick="act(()=>api('/api/auction/close',{id:'${a.id}'}))">結算分紅</button>`;
@@ -264,15 +277,17 @@ function auctionCard(a){
  <div class="bidtitle">${esc(a.item)}</div>
  <div class="bossline">首領：${a.bossName?esc(a.bossName):'—'}</div>
  <div class="detail">
+ <div class="drow"><span>開單時間</span><b>${dt2(a.createdAt)}</b></div>
  <div class="drow"><span>開單者</span><b>${esc(a.createdByName||'—')}</b></div>
  ${priceRow('元寶')}${priceRow('天幣')}
+ <div class="drow"><span>競標名單</span><b>${bidderNames.length?esc(bidderNames.join('、')):'無'}</b></div>
  <div class="drow"><span>種類</span><b>${a.mode==='fixed'?'固定金額':'競標模式'}</b></div>
- <div class="drow"><span>備註（道具去向）</span><b>${esc(loc)}</b></div>
+ <div class="drow"><span>備註</span><b>${esc(loc)}</b></div>
  ${a.highestBidderName?`<div class="drow"><span>${a.winnerName?'得標者':'目前最高'}</span><b>${esc(a.winnerName||a.highestBidderName)}</b></div>`:''}
  ${ref?`<div class="drow"><span>參考價</span><b>${ref.price} ${ref.currency}</b></div>`:''}
  ${a.note?`<div class="drow"><span>備註</span><b>${esc(a.note)}</b></div>`:''}
  </div>
- ${a.bids.length?'<div class="muted" style="margin-top:8px">出價紀錄：'+a.bids.map(b=>esc(b.name)+' '+b.amount).join('、')+'</div>':''}
+ ${a.bids.length?'<div class="muted" style="margin-top:8px">出價紀錄：'+a.bids.map(b=>esc(b.name)+' '+fmtN(b.amount)+' '+(b.currency||a.currency)).join('、')+'</div>':''}
  ${action}
  ${isCadre()&&a.status==='open'?`<p><button class="alt small" onclick="act(()=>api('/api/auction/end',{id:'${a.id}'}))">停止出價（待結算）</button> <button class="alt small" onclick="if(confirm('直接結算分紅？'))act(()=>api('/api/auction/close',{id:'${a.id}'}))">立即結算</button></p>`:''}
  <div class="cardfoot"><span>${foot}</span><span>👥 參與 ${participants} 人</span></div>
@@ -449,10 +464,10 @@ const INFO={
  usage:['+1 流程／競標流程','<p style="text-align:center;color:#a99f83">從打王噴寶到分紅，照這個流程走就對了。</p><div class="flow"><div class="flowstep"><div class="ic">⚔️</div><div class="no">第 1 步</div><div class="tx">集體打 BOSS</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎁</div><div class="no">第 2 步</div><div class="tx">噴寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">📋</div><div class="no">第 3 步</div><div class="tx">獲得寶物的人開單，物品繳交至會計或倉庫身上</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">➕</div><div class="no">第 4 步</div><div class="tx">參與打王的去點選「+1」</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🧾</div><div class="no">第 5 步</div><div class="tx">結單</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎯</div><div class="no">第 6 步</div><div class="tx">進入競標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏆</div><div class="no">第 7 步</div><div class="tx">玩家標到物品</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">💰</div><div class="no">第 8 步</div><div class="tx">倉庫與得標玩家索取帳款並給寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏁</div><div class="no">第 9 步</div><div class="tx">此單結標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🪙</div><div class="no">第 10 步</div><div class="tx">系統分配公積金與分紅</div></div></div>'],
  features:['功能說明','<p>競標大廳：開單、快速開單、道具與首領管理、競標／固定金額、待結算與待繳交追蹤。</p><p>個人功能：轉帳、申請領取分紅、申請入帳、個人掛賣、個人帳戶、道具走勢、出席率。</p><p>管理功能：人員／領取／入帳審核、成員與權限管理、基金分配、物品定價、掉寶與首領追蹤、操作日誌。</p>'],
  contact:['聯絡我們','<p>使用上有問題，請先找自己血盟的會長協助。</p><p>「沒有坎可以過」公會請聯絡會長：坎離。</p><p>忘記密碼也請找會長在「成員管理」幫你重設。</p>'],
- pricing:['收費方式','<p>建立血盟免費試用 7 天，試用期滿後收費如下（以血盟為單位）：</p><p>💰 一個月 300 元<br>💰 3 個月 800 元<br>💰 半年 1,500 元</p><p>付款方式：轉帳或 Line Pay，請聯絡坎離付款，付款後會幫你的血盟延長到期日。</p><p>到期未續費的血盟會自動停用、無法登入，但資料會保留；續費啟用後馬上恢復。到期前 3 天，血盟大廳會跳提醒。</p>'],
+ pricing:['收費方式','<p>目前免費使用，正式收費時會提前公告。</p><p>建立血盟後使用期限先設定 7 天，到期前請聯絡坎離延長。到期未延長的血盟會自動停用、無法登入，但資料會保留；延長啟用後馬上恢復。到期前 3 天，血盟大廳會跳提醒。</p>'],
  terms:['服務條款','<p>本系統提供公會帳務記錄與分寶管理，帳號請妥善保管，不要與他人共用密碼。</p><p>使用者填寫的帳務資料由各血盟自行負責確認；請勿輸入與公會帳務無關的敏感個人資料。</p><p>若有濫用、冒用他人帳號或干擾系統運作的行為，管理者可停用相關帳號。</p>'],
  privacy:['隱私權政策','<p>帳號與帳務資料只用於公會帳務管理，不會出售或提供給無關的第三方。</p><p>密碼僅用於登入驗證，請勿使用與遊戲或其他網站相同的密碼。</p><p>如需查詢、更正或刪除你的資料，請聯絡自己血盟的會長處理。</p>'],
- refund:['退款政策','<p>免費試用 7 天期間沒有收費，不涉及退款。</p><p>付費後如需退款，請聯絡坎離，依尚未使用的天數比例處理。</p>']
+ refund:['退款政策','<p>目前免費使用，沒有收費，不涉及退款。</p><p>正式收費時會提前公告，屆時退款方式會一併說明。</p>']
 };
 function openInfo(k){const d=INFO[k];if(!d)return;$('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button><h2>${d[0]}</h2><div class="infotext">${d[1]}</div><div class="modalfoot"><button class="cancel" onclick="closeModal()">關閉</button></div>`;$('#modalOverlay').classList.add('open');}
 function authShell(inner){
@@ -494,7 +509,7 @@ function login(){
   <input id="c_user" placeholder="會長帳號" autocomplete="username">
   <input id="c_pw" type="password" placeholder="密碼（至少 6 個字，不要跟遊戲相同）" autocomplete="new-password">
   <button class="authbtn" onclick="act(async()=>{const d=await api('/api/guild/create',{guildName:$('#c_guild').value,gameName:$('#c_game').value,username:$('#c_user').value,password:$('#c_pw').value});alert(d.message);selGuild=d.guildId;loginMode='login';tab='home';})">建立血盟並登入</button>
-  <p class="authnote">建立後你就是這個血盟的會長／最高管理員，有自己獨立的成員、競標和金庫。免費試用 7 天，到期後一個月 300 元（3 個月 800、半年 1,500），轉帳或 Line Pay 聯絡坎離續費。成員用「申請加入血盟」選你的血盟申請，你審核通過他們就能進來。</p>
+  <p class="authnote">建立後你就是這個血盟的會長／最高管理員，有自己獨立的成員、競標和金庫。目前免費使用，正式收費時會提前公告。使用期限先設定 7 天，到期前請聯絡坎離延長。成員用「申請加入血盟」選你的血盟申請，你審核通過他們就能進來。</p>
   <button class="backlink" onclick="loginMode='login';render()">← 返回登入</button>`;
  }else if(loginMode==='forgot'){
   inner=`<h3 style="text-align:center;margin-top:0">忘記密碼</h3>
@@ -603,7 +618,7 @@ async function addBoss(){
 let M=null;
 function openModal(id){
  const a=id?S.auctions.find(x=>x.id===id):null;
- M={id:id||null,currency:a?a.currency:'天幣',mode:a?(a.mode||'bid'):'bid',timing:a&&a.status==='inventory'?'now':'now',location:a?(a.location||'holder'):'holder'};
+ M={id:id||null,mode:a?(a.mode||'bid'):'bid',timing:a&&a.status==='inventory'?'now':'now',location:a?(a.location||'holder'):'holder'};
  const items=[...new Set([...(S.items||[]).map(i=>i.name),...S.itemPrices.map(p=>p.item)])];
  $('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button>
  <h2>創建拍賣清單</h2><div class="sub">請填寫詳細寶物資訊</div>
@@ -613,11 +628,14 @@ function openModal(id){
  <label>首領名稱（選填）</label>
  <input id="m_boss" list="m_bosses" placeholder="🔍 輸入關鍵字搜尋首領…" value="${a?esc(a.bossName||''):''}">
  <datalist id="m_bosses">${(S.bosses||[]).map(b=>`<option value="${esc(b.name)}">`).join('')}</datalist>
- <label>分紅幣種</label><div class="pickrow" id="m_cur"></div>
  <label>開單種類</label><div class="pickrow" id="m_mode"></div>
  <label>什麼時候競標</label><div class="pickrow" id="m_timing"></div>
- <label id="m_pricelabel">起始底價</label>
- <div class="pricewrap"><input id="m_price" type="number" min="0" value="${a?a.startPrice:0}"><span id="m_pricecur"></span></div>
+ <label id="m_pricelabel">起始底價（天幣／元寶可同時填，只填一個會自動換算）</label>
+ <div class="row">
+  <div class="pricewrap"><input id="m_price_tian" type="number" min="0" placeholder="天幣價格" value="${a?fmtN(a.startPriceTian!==undefined?a.startPriceTian:(a.currency==='天幣'?a.startPrice:'')):''}" oninput="modalPriceHint()"><span>天幣</span></div>
+  <div class="pricewrap"><input id="m_price_yuan" type="number" min="0" placeholder="元寶價格" value="${a?fmtN(a.startPriceYuan!==undefined?a.startPriceYuan:(a.currency==='元寶'?a.startPrice:'')):''}" oninput="modalPriceHint()"><span>元寶</span></div>
+ </div>
+ <p class="muted" id="m_ratehint"></p>
  <label>備註（道具去向）</label><div class="pickrow" id="m_loc"></div>
  <div id="m_givenwrap" style="display:none"><input id="m_given" placeholder="道具給誰？填名字" value="${a?esc(a.locationName||''):''}"></div>
  <label>分紅成員（不勾＝全體成員平均分）</label>
@@ -631,25 +649,34 @@ function pickRow(el,opts,key){
  $(el).innerHTML=opts.map(([v,n])=>`<button class="${M[key]===v?'sel':''}" onclick="M.${key}='${v}';paintModal()">${n}</button>`).join('');
 }
 function paintModal(){
- pickRow('#m_cur',[['天幣','天幣'],['元寶','元寶']],'currency');
  pickRow('#m_mode',[['bid','競標模式'],['fixed','固定金額']],'mode');
  pickRow('#m_timing',[['now','⚡ +1 結束馬上標'],['stock','📦 先入庫，之後再標']],'timing');
  pickRow('#m_loc',[['warehouse','🏰 已繳倉庫'],['holder','🧍 在我身上'],['given','🎁 道具給 XXX 了']],'location');
- $('#m_pricecur').textContent=M.currency;
- $('#m_pricelabel').textContent=M.mode==='fixed'?'固定金額（先到先得）':'起始底價';
+ $('#m_pricelabel').textContent=(M.mode==='fixed'?'固定金額（先到先得）':'起始底價')+'（天幣／元寶可同時填，只填一個會自動換算）';
  $('#m_givenwrap').style.display=M.location==='given'?'block':'none';
+ modalPriceHint();
+}
+function modalPriceHint(){
+ const t=Number($('#m_price_tian').value)||0,y=Number($('#m_price_yuan').value)||0;
+ const gr=Number(S.exchangeRate)>0?Number(S.exchangeRate):100;
+ let txt='';
+ if(t>0&&y>0)txt='換算率：1 元寶 = '+fmtN(t/y)+' 天幣（成員可用天幣或元寶競標，系統自動換算比大小）';
+ else if(t>0)txt='只填天幣：用公會匯率自動換算，約 '+fmtN(t/gr)+' 元寶';
+ else if(y>0)txt='只填元寶：用公會匯率自動換算，約 '+fmtN(y*gr)+' 天幣';
+ else txt='公會預設匯率：1 元寶 = '+fmtN(gr)+' 天幣';
+ $('#m_ratehint').textContent=txt;
 }
 function modalItemPick(name){
  const p=S.itemPrices.find(x=>x.item===name);
- if(p){M.currency=p.currency;$('#m_price').value=p.price;paintModal();}
+ if(p){if(p.currency==='元寶'){$('#m_price_yuan').value=p.price;$('#m_price_tian').value='';}else{$('#m_price_tian').value=p.price;$('#m_price_yuan').value='';}modalPriceHint();}
 }
 function closeModal(){$('#modalOverlay').classList.remove('open');M=null;}
 async function submitModal(){
- const body={id:M.id,item:$('#m_item').value.trim(),currency:M.currency,mode:M.mode,timing:M.timing,
-  startPrice:$('#m_price').value,location:M.location,locationName:$('#m_given')?$('#m_given').value.trim():'',
+ const body={id:M.id,item:$('#m_item').value.trim(),mode:M.mode,timing:M.timing,
+  priceTian:$('#m_price_tian').value,priceYuan:$('#m_price_yuan').value,location:M.location,locationName:$('#m_given')?$('#m_given').value.trim():'',
   bossName:$('#m_boss')?$('#m_boss').value.trim():'',dividendIds:[...document.querySelectorAll('.m_div:checked')].map(c=>c.value)};
  if(!body.item){alert('請填寶物名稱');return;}
- if(M.mode==='fixed'&&!(Number(body.startPrice)>0)){alert('固定金額請填價格');return;}
+ if(M.mode==='fixed'&&!(Number(body.priceTian)>0)&&!(Number(body.priceYuan)>0)){alert('固定金額請填價格（天幣或元寶至少填一個）');return;}
  if(M.location==='given'&&!body.locationName){alert('請填道具給了誰');return;}
  try{await api('/api/auction/save',body);closeModal();
   auctionFilter=body.timing==='stock'?'inventory':'open';tab='auction';await load();
@@ -684,7 +711,7 @@ function openQuick(){
  $('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button>
  <h2>快速開單</h2><div class="sub">點「送出」即重送一模一樣的開單請求</div>
  ${list.length?list.map(t=>`<div class="itemrow"><span class="nm">${esc(t.item)}<br>
-   <span class="muted">${t.mode==='fixed'?'固定金額':'競標模式'}｜${t.startPrice} ${t.currency}${t.timing==='stock'?'｜先入庫':'｜馬上標'}｜${dt(t.createdAt)}</span></span>
+   <span class="muted">${t.mode==='fixed'?'固定金額':'競標模式'}｜${fmtN(t.startPriceTian!==undefined?t.startPriceTian:t.startPrice)} 天幣／${fmtN(t.startPriceYuan!==undefined?t.startPriceYuan:0)} 元寶${t.timing==='stock'?'｜先入庫':'｜馬上標'}｜${dt(t.createdAt)}</span></span>
    <button class="small" onclick="quickSend('${t.id}')">送出</button></div>`).join('')
  :`<div style="text-align:center;padding:26px 6px"><div style="font-size:44px">📋</div>
    <p class="muted">還沒有開單紀錄，先用「開單」建立第一筆，之後就能在這裡一鍵重送。</p></div>`}
@@ -694,6 +721,53 @@ function openQuick(){
 async function quickSend(id){
  try{const d=await api('/api/auction/quick',{id});closeModal();
   auctionFilter=d.stock?'inventory':'open';tab='auction';await load();alert('快速開單完成');}
+ catch(e){alert(e.message);}
+}
+let B=null;
+function bidSuggest(a,cur){
+ const rate=rateOf(a);
+ if(a.mode==='fixed')return cur==='元寶'?(a.startPriceYuan!==undefined?a.startPriceYuan:curYuan(a)):(a.startPriceTian!==undefined?a.startPriceTian:curTian(a));
+ const minBase=a.bids.length?curTian(a)+(a.minIncrement||100):(a.startPriceTian!==undefined?a.startPriceTian:curTian(a));
+ return cur==='元寶'?Math.ceil(minBase/rate):Math.ceil(minBase);
+}
+function openBidModal(id){
+ const a=S.auctions.find(x=>x.id===id);if(!a)return;
+ B={id,currency:'天幣'};
+ paintBidModal();
+ $('#modalOverlay').classList.add('open');
+}
+function paintBidModal(){
+ const a=S.auctions.find(x=>x.id===B.id);if(!a)return;
+ const rate=rateOf(a),fixed=a.mode==='fixed';
+ const amt=bidSuggest(a,B.currency);
+ const other=B.currency==='元寶'?'天幣':'元寶';
+ const conv=B.currency==='元寶'?amt*rate:amt/rate;
+ $('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button>
+ <h2>請選擇購買幣別</h2><div class="sub">${esc(a.item)}｜${fixed?'固定金額':'競標模式'}｜1 元寶 = ${fmtN(rate)} 天幣</div>
+ <div class="curcards">
+  <button class="curcard ${B.currency==='元寶'?'sel':''}" onclick="B.currency='元寶';paintBidModal()"><div class="curname">💎 元寶</div><div class="curamt">${fmtN(curYuan(a))}</div></button>
+  <button class="curcard ${B.currency==='天幣'?'sel':''}" onclick="B.currency='天幣';paintBidModal()"><div class="curname">🪙 天幣</div><div class="curamt">${fmtN(curTian(a))}</div></button>
+ </div>
+ <p class="muted" style="text-align:center">${a.bids.length?'目前最高價':'起始底價'}：${fmtN(curTian(a))} 天幣／${fmtN(curYuan(a))} 元寶${a.highestBidderName?'（'+esc(a.highestBidderName)+'）':''}</p>
+ ${fixed?`<p style="text-align:center;font-size:17px">用 <b style="color:#ffd75e">${fmtN(amt)} ${B.currency}</b> 直接買下（約 ${fmtN(conv)} ${other}）</p>`
+ :`<label>你的出價（${B.currency}）</label>
+ <div class="pricewrap"><input id="b_amt" type="number" min="0" value="${amt}" oninput="bidConv()"><span>${B.currency}</span></div>
+ <p class="muted" id="b_conv">約 ${fmtN(conv)} ${other}｜建議出價 ${fmtN(amt)} ${B.currency}（高於目前最高價）</p>`}
+ <div class="modalfoot"><button class="cancel" onclick="closeModal()">取消</button>
+ <button onclick="submitBid()">我要標！</button></div>`;
+}
+function bidConv(){
+ const a=S.auctions.find(x=>x.id===B.id);if(!a)return;
+ const rate=rateOf(a),amt=Number($('#b_amt').value)||0;
+ const other=B.currency==='元寶'?'天幣':'元寶';
+ const conv=B.currency==='元寶'?amt*rate:amt/rate;
+ $('#b_conv').textContent='約 '+fmtN(conv)+' '+other+'｜目前最高價 '+fmtN(curTian(a))+' 天幣／'+fmtN(curYuan(a))+' 元寶';
+}
+async function submitBid(){
+ const a=S.auctions.find(x=>x.id===B.id);if(!a)return;
+ const amount=a.mode==='fixed'?bidSuggest(a,B.currency):$('#b_amt').value;
+ if(a.mode!=='fixed'&&!(Number(amount)>0)){alert('請填出價金額');return;}
+ try{await api('/api/bid',{auctionId:B.id,currency:B.currency,amount});closeModal();await load();alert(a.mode==='fixed'?'買下成功，已結算分紅':'出價成功');}
  catch(e){alert(e.message);}
 }
 function toggleBell(){
