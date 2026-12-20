@@ -8,6 +8,8 @@ const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 const CUR = ['天幣', '元寶'];
 const FEATURES = ['transfer', 'withdraw', 'deposit', 'market', 'trend', 'attendance', 'pricing', 'drops', 'fund'];
+// 幹部可以做的事情：最高管理員在「功能權限」開關，預設全部開放
+const CADRE_PERMS = ['createAuction', 'settleAuction', 'deleteAuction', 'manageItems', 'manageBosses', 'manageDrops', 'recordAttendance'];
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 
@@ -22,6 +24,7 @@ function defaultGuild(name, leader, gid) {
     users: [], auctions: [], ledger: [], history: [], announcements: [],
     requests: [], listings: [], itemPrices: [], drops: [], attendance: [], items: [], orderTemplates: [], bosses: [],
     features: Object.fromEntries(FEATURES.map(f => [f, true])),
+    cadrePerms: Object.fromEntries(CADRE_PERMS.map(f => [f, true])),
     exchangeRate: 100, // 預設匯率：1 元寶 = 100 天幣
     createdAt: now(), expiresAt: null, suspended: false
   };
@@ -44,6 +47,7 @@ function normalizeGuild(g) {
   if (!(Number(g.exchangeRate) > 0)) g.exchangeRate = 100;
   CUR.forEach(c => { if (typeof g.vault[c] !== 'number') g.vault[c] = 0; });
   g.features = { ...d.features, ...(g.features || {}) };
+  g.cadrePerms = { ...d.cadrePerms, ...(g.cadrePerms || {}) };
   g.users.forEach(u => { u.balance = u.balance || {}; CUR.forEach(c => { if (typeof u.balance[c] !== 'number') u.balance[c] = 0; }); });
   g.auctions.forEach(a => { a.bossId = a.bossId || null; a.bossName = a.bossName || ''; a.bids = a.bids || []; a.mode = a.mode === 'fixed' ? 'fixed' : 'bid'; a.location = ['warehouse','holder','given'].includes(a.location) ? a.location : 'holder'; a.locationName = a.locationName || ''; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; normalizeAuctionPrices(a, g.exchangeRate); });
 }
@@ -193,6 +197,8 @@ function dropSessions(guildId, userId) {
 }
 const isAdmin = u => u && u.role === 'admin';
 const isCadre = u => u && (u.role === 'admin' || u.role === 'cadre');
+// 最高管理員全部可以；幹部看功能權限有沒有開放這項
+const cadreCan = (u, key) => !!u && (u.role === 'admin' || (u.role === 'cadre' && (!db.cadrePerms || db.cadrePerms[key] !== false)));
 const EXPIRED_MSG = '此血盟已到期停用，請聯絡坎離延長使用期限。目前免費使用，正式收費時會提前公告。';
 const guildExpired = g => !!g && (!!g.suspended || (!!g.expiresAt && Date.parse(g.expiresAt) <= Date.now()));
 const guildDaysLeft = g => (!g || !g.expiresAt) ? null : Math.ceil((Date.parse(g.expiresAt) - Date.now()) / 864e5);
@@ -242,7 +248,7 @@ function publicState(me, guild) {
   db = guild;
   const logged = true, admin = isAdmin(me), cadre = isCadre(me);
   return {
-    guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features, exchangeRate: db.exchangeRate || 100,
+    guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features, cadrePerms: db.cadrePerms || {}, exchangeRate: db.exchangeRate || 100,
     expiresAt: db.expiresAt || null, suspended: !!db.suspended,
     daysLeft: guildDaysLeft(db), guildStatus: guildStatus(db),
     hasAdmin: db.users.some(u => u.role === 'admin'),
@@ -602,7 +608,7 @@ const server = http.createServer(async (req, res) => {
     }
     // 開單／編輯（幹部與管理員）
     if (p === '/api/auction/save') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以開單');
+      if (!cadreCan(me, 'createAuction')) return err(res, '最高管理員沒有開放幹部開單');
       if (!b.item) return err(res, '請填物品名稱');
       const mode = b.mode === 'fixed' ? 'fixed' : 'bid';
       const location = ['warehouse', 'holder', 'given'].includes(b.location) ? b.location : 'holder';
@@ -649,7 +655,7 @@ const server = http.createServer(async (req, res) => {
     }
     // 道具管理：新增／改名／刪除（幹部與管理員）
     if (p === '/api/item/save') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以管理道具');
+      if (!cadreCan(me, 'manageItems')) return err(res, '最高管理員沒有開放幹部管理道具');
       if (b.id && b.delete) {
         const it = db.items.find(x => x.id === b.id);
         if (!it) return err(res, '找不到道具');
@@ -673,7 +679,7 @@ const server = http.createServer(async (req, res) => {
     }
     // 首領管理：新增／改名／刪除（幹部與管理員），成員只能看
     if (p === '/api/boss/save') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以管理首領');
+      if (!cadreCan(me, 'manageBosses')) return err(res, '最高管理員沒有開放幹部管理首領');
       if (b.id && b.delete) {
         const bo = db.bosses.find(x => x.id === b.id);
         if (!bo) return err(res, '找不到首領');
@@ -699,7 +705,7 @@ const server = http.createServer(async (req, res) => {
     }
     // 首領追蹤：記錄擊殺時間、設定重生間隔（幹部與管理員）
     if (p === '/api/boss/kill') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以記錄擊殺');
+      if (!cadreCan(me, 'manageBosses')) return err(res, '最高管理員沒有開放幹部記錄擊殺');
       const bo = db.bosses.find(x => x.id === b.id);
       if (!bo) return err(res, '找不到首領');
       if (b.respawnHours !== undefined && b.respawnHours !== '') bo.respawnHours = Math.max(0, Number(b.respawnHours) || 0);
@@ -728,7 +734,7 @@ const server = http.createServer(async (req, res) => {
     }
     // 快速開單：用自己之前的開單設定一鍵重送
     if (p === '/api/auction/quick') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以開單');
+      if (!cadreCan(me, 'createAuction')) return err(res, '最高管理員沒有開放幹部開單');
       let t = db.orderTemplates.find(x => x.id === b.id && x.userId === me.id);
       if (!t && String(b.id || '').startsWith('auction:')) {
         const a = db.auctions.find(x => x.id === String(b.id).slice(8) && x.createdBy === me.id);
@@ -746,7 +752,7 @@ const server = http.createServer(async (req, res) => {
     }
     // 從庫存開標
     if (p === '/api/auction/open') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以開標');
+      if (!cadreCan(me, 'settleAuction')) return err(res, '最高管理員沒有開放幹部開標');
       const a = db.auctions.find(x => x.id === b.id);
       if (!a || a.status !== 'inventory') return err(res, '這件不在庫存');
       a.status = 'open'; normalizeAuctionPrices(a, db.exchangeRate); if (!a.bids.length) setCurrent(a, a.startPriceTian, '天幣', a.startPriceTian);
@@ -755,7 +761,7 @@ const server = http.createServer(async (req, res) => {
     }
     // 停止出價，進入待結算
     if (p === '/api/auction/end') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以操作');
+      if (!cadreCan(me, 'settleAuction')) return err(res, '最高管理員沒有開放幹部做這個操作');
       const a = db.auctions.find(x => x.id === b.id);
       if (!a || a.status !== 'open') return err(res, '競標不在進行中');
       a.status = 'pending_settle';
@@ -764,14 +770,14 @@ const server = http.createServer(async (req, res) => {
     }
     // 結算（待結算或進行中都可直接結）
     if (p === '/api/auction/close') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以結標');
+      if (!cadreCan(me, 'settleAuction')) return err(res, '最高管理員沒有開放幹部結標');
       const a = db.auctions.find(x => x.id === b.id);
       if (!a) return err(res, '找不到競標');
       settle(a); save(); return send(res, 200, { ok: true });
     }
     // 待繳交：標記已繳交物品給得標者
     if (p === '/api/auction/deliver') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以操作');
+      if (!cadreCan(me, 'settleAuction')) return err(res, '最高管理員沒有開放幹部做這個操作');
       const a = db.auctions.find(x => x.id === b.id);
       if (!a || a.delivery !== 'pending') return err(res, '這件不在待繳交');
       a.delivery = 'delivered'; a.deliveredAt = now();
@@ -783,7 +789,7 @@ const server = http.createServer(async (req, res) => {
       if (!a) return err(res, '找不到這件競標，可能已被刪除');
       const settled = a.status === 'closed';
       if (settled && !isAdmin(me)) return err(res, '已結標分紅完成的競標只有會長可以刪除');
-      if (!settled && !isCadre(me)) return err(res, '只有幹部和會長可以刪除競標');
+      if (!settled && !cadreCan(me, 'deleteAuction')) return err(res, '最高管理員沒有開放幹部刪除競標');
       db.auctions = db.auctions.filter(x => x.id !== b.id);
       log(`${me.gameName} 刪除競標「${a.item}」（狀態：${a.status}${a.delivery==='pending'?'／待繳交':''}，出價 ${a.bids.length} 筆一併刪除${settled?'，已結標分紅紀錄受影響':''}）。`, me.gameName);
       save(); return send(res, 200, { ok: true });
@@ -792,7 +798,7 @@ const server = http.createServer(async (req, res) => {
     // ---- 出席率（幹部／管理員記錄） ----
     if (p === '/api/attendance/record') {
       if (featureOff(res, 'attendance')) return;
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以記錄出席');
+      if (!cadreCan(me, 'recordAttendance')) return err(res, '最高管理員沒有開放幹部記錄出席');
       const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : new Date().toISOString().slice(0, 10);
       const records = Array.isArray(b.records) ? b.records : [{ userId: b.userId, present: b.present }];
       let count = 0;
@@ -810,7 +816,7 @@ const server = http.createServer(async (req, res) => {
     // ---- 掉寶追蹤（幹部／管理員記錄） ----
     if (p === '/api/drop/save') {
       if (featureOff(res, 'drops')) return;
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以記錄掉寶');
+      if (!cadreCan(me, 'manageDrops')) return err(res, '最高管理員沒有開放幹部記錄掉寶');
       if (b.id) {
         const d = db.drops.find(x => x.id === b.id);
         if (!d) return err(res, '找不到掉寶紀錄');
@@ -826,7 +832,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/drop/delete') {
-      if (!isCadre(me)) return err(res, '只有幹部和會長可以刪除庫存');
+      if (!cadreCan(me, 'manageDrops')) return err(res, '最高管理員沒有開放幹部刪除庫存');
       const d = db.drops.find(x => x.id === b.id);
       if (!d) return err(res, '找不到這件庫存');
       db.drops = db.drops.filter(x => x.id !== b.id);
@@ -949,10 +955,29 @@ const server = http.createServer(async (req, res) => {
       log(`會長基金分配：金庫 ${used} ${b.currency} 平均分給 ${targets.length} 人，每人 ${share} ${b.currency}。`, me.gameName);
       save(); return send(res, 200, { ok: true, share, count: targets.length });
     }
-    // 功能權限：開關各功能
+    // 功能權限：幹部可以做的事情 + 全血盟功能開關（只有最高管理員）
     if (p === '/api/features/save') {
       FEATURES.forEach(f => { if (typeof b[f] === 'boolean') db.features[f] = b[f]; });
-      log('會長更新功能開關。', me.gameName); save(); return send(res, 200, { ok: true });
+      if (b.cadrePerms && typeof b.cadrePerms === 'object') {
+        db.cadrePerms = db.cadrePerms || {};
+        CADRE_PERMS.forEach(f => { if (typeof b.cadrePerms[f] === 'boolean') db.cadrePerms[f] = b.cadrePerms[f]; });
+      }
+      log('最高管理員更新功能權限。', me.gameName); save(); return send(res, 200, { ok: true });
+    }
+    // 新增幹部：把已通過的成員設為幹部
+    if (p === '/api/cadre/add') {
+      const u = userById(b.id); if (!u) return err(res, '找不到成員');
+      if (u.role === 'admin') return err(res, '他已經是最高管理員');
+      if (u.status !== 'approved') return err(res, '要先審核通過，才能設為幹部');
+      u.role = 'cadre';
+      log(`最高管理員新增幹部 ${u.gameName}。`, me.gameName); save(); return send(res, 200, { ok: true });
+    }
+    // 取消幹部：降回一般成員
+    if (p === '/api/cadre/remove') {
+      const u = userById(b.id); if (!u) return err(res, '找不到成員');
+      if (u.role !== 'cadre') return err(res, '他不是幹部');
+      u.role = 'member';
+      log(`最高管理員取消 ${u.gameName} 的幹部身分。`, me.gameName); save(); return send(res, 200, { ok: true });
     }
     return err(res, '未知操作');
   } catch (e) { console.error(e); return err(res, '伺服器錯誤，請稍後再試'); }
