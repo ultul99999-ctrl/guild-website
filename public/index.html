@@ -152,6 +152,7 @@ const curTian=a=>a.currentPriceTian!==undefined?a.currentPriceTian:(a.currency==
 const curYuan=a=>a.currentPriceYuan!==undefined?a.currentPriceYuan:(a.currency==='元寶'?a.currentPrice:Math.round(a.currentPrice/rateOf(a)*100)/100);
 const isAdmin=()=>S.me&&S.me.role==='admin';
 const isCadre=()=>S.me&&(S.me.role==='admin'||S.me.role==='cadre');
+const canDo=k=>!!S.me&&(S.me.role==='admin'||(S.me.role==='cadre'&&(!S.cadrePerms||S.cadrePerms[k]!==false)));
 const feat=k=>!S.features||S.features[k]!==false;
 async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const d=await r.json();if(!r.ok)throw new Error(d.error||'失敗');return d;}
 async function load(){S=await (await fetch('/api/state')).json();render();}
@@ -215,8 +216,7 @@ function home(){
  :`<h3 style="margin-top:14px">📢 公會公告</h3><p class="muted">歡迎加入！會長可在下方發布公告。</p>`}
  <p class="muted">成員 ${approvedMembers().length} 人｜競拍中 ${open.length} 件｜待結算 ${S.auctions.filter(a=>a.status==='pending_settle').length} 件｜待繳交 ${S.auctions.filter(a=>a.delivery==='pending').length} 件｜庫存掉寶 ${S.drops.filter(d=>d.status==='inventory').length} 件</p></div>`;
  h+=`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="sectitle" style="flex:1">寶物分紅參與 <span class="muted">（共 ${S.auctions.filter(a=>a.status!=='closed').length} 件）</span></div>
- ${isCadre()?`<button class="alt" onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button><button class="alt" onclick="openItems()">道具</button><button class="alt" onclick="openBosses()">首領</button>`
- :S.me?`<button class="alt" onclick="go('auction')">去競標</button><button class="alt" onclick="openItems()">道具</button><button class="alt" onclick="openBosses()">首領</button>`
+ ${S.me?`${canDo('createAuction')?`<button class="alt" onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button>`:`<button class="alt" onclick="go('auction')">去競標</button>`}<button class="alt" onclick="openItems()">道具</button><button class="alt" onclick="openBosses()">首領</button>`
  :`<button class="alt" onclick="go('login')">登入後競標</button>`}</div>`;
  h+=`<div class="subnav">${[['open','🎯 競拍中'],['pending_settle','🏆 待結算'],['delivery','📦 待繳交'],['inventory','🎒 目前庫存']].map(([k,n])=>`<button class="${auctionFilter===k?'on':''}" onclick="auctionFilter='${k}';go('auction')">${n}</button>`).join('')}</div>`;
  h+=`<div class="sectitle">正在競拍 <span class="muted">共 ${open.length} 件競拍中道具</span></div>`;
@@ -239,8 +239,8 @@ function auctionCard(a){
  const tag=a.delivery==='pending'?(S.me&&a.winnerId===S.me.id?'📌 我的待繳':'📦 待繳交')
   :a.status==='open'?(mine?'📌 已參與':'🎯 競拍中')
   :a.status==='pending_settle'?'🏆 待結算':a.status==='inventory'?'🎒 庫存中':a.delivery==='delivered'?'✅ 已繳交':'🏁 已結標';
- const canEdit=isCadre()&&a.status!=='closed';
- const canDel=a.status==='closed'?isAdmin():isCadre();
+ const canEdit=canDo('createAuction')&&a.status!=='closed';
+ const canDel=a.status==='closed'?isAdmin():canDo('deleteAuction');
  const loc=a.location==='warehouse'?'🏰 已繳倉庫':a.location==='given'?'🎁 道具給 '+(a.locationName||'XXX')+' 了':'🧍 在我身上';
  const priceRow=c=>`<div class="drow"><span>${c}價格</span><b>${fmtN(c==='元寶'?curYuan(a):curTian(a))}</b></div>`;
  const bidderNames=[...new Set(a.bids.map(b=>b.name).filter(Boolean))];
@@ -251,9 +251,9 @@ function auctionCard(a){
  if(a.status==='open'&&S.me)action=`<button class="goldbtn" onclick="openBidModal('${a.id}')">我要標此物品</button>`
   +(mine?`<p><button class="alt" style="width:100%" onclick="if(confirm('確定撤銷你對「${esc(a.item)}」的出價？'))act(()=>api('/api/bid/withdraw',{auctionId:'${a.id}'}))">已參與（撤銷出價）</button></p>`:'');
  else if(a.status==='open')action='<p class="muted">登入後才能出價（新成員請先申請帳號）</p>';
- else if(a.status==='inventory'&&isCadre())action=`<button class="goldbtn" onclick="openModal('${a.id}')">從庫存開標</button>`;
- else if(a.status==='pending_settle'&&isCadre())action=`<button class="goldbtn" onclick="act(()=>api('/api/auction/close',{id:'${a.id}'}))">結算分紅</button>`;
- else if(a.delivery==='pending'&&isCadre())action=`<button class="goldbtn" onclick="act(()=>api('/api/auction/deliver',{id:'${a.id}'}))">標記已繳交給得標者</button>`;
+ else if(a.status==='inventory'&&canDo('createAuction'))action=`<button class="goldbtn" onclick="openModal('${a.id}')">從庫存開標</button>`;
+ else if(a.status==='pending_settle'&&canDo('settleAuction'))action=`<button class="goldbtn" onclick="act(()=>api('/api/auction/close',{id:'${a.id}'}))">結算分紅</button>`;
+ else if(a.delivery==='pending'&&canDo('settleAuction'))action=`<button class="goldbtn" onclick="act(()=>api('/api/auction/deliver',{id:'${a.id}'}))">標記已繳交給得標者</button>`;
  return `<div class="card bidcard">
  <div class="cardtop"><span class="goldtag">${tag}</span><span class="spacer"></span>
  ${canEdit?`<button class="iconbtn" title="編輯" onclick="openModal('${a.id}')">✏️</button>`:''}
@@ -273,20 +273,20 @@ function auctionCard(a){
  </div>
  ${a.bids.length?'<div class="muted" style="margin-top:8px">出價紀錄：'+a.bids.map(b=>esc(b.name)+' '+fmtN(b.amount)+' '+(b.currency||a.currency)).join('、')+'</div>':''}
  ${action}
- ${isCadre()&&a.status==='open'?`<p><button class="alt small" onclick="act(()=>api('/api/auction/end',{id:'${a.id}'}))">停止出價（待結算）</button> <button class="alt small" onclick="if(confirm('直接結算分紅？'))act(()=>api('/api/auction/close',{id:'${a.id}'}))">立即結算</button></p>`:''}
+ ${canDo('settleAuction')&&a.status==='open'?`<p><button class="alt small" onclick="act(()=>api('/api/auction/end',{id:'${a.id}'}))">停止出價（待結算）</button> <button class="alt small" onclick="if(confirm('直接結算分紅？'))act(()=>api('/api/auction/close',{id:'${a.id}'}))">立即結算</button></p>`:''}
  <div class="cardfoot"><span>${foot}</span><span>👥 參與 ${participants} 人</span></div>
  </div>`;
 }
 function auction(){
  let h='<h2>競標大廳</h2><p class="muted">成員和幹部登入後都能出價；幹部可以開單、停止出價、結算。結算後得標者扣款，平均分紅，餘數入公會金庫，物品進入待繳交。</p>';
- if(isCadre())h+='<p class="row" style="max-width:720px"><button onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button><button class="alt" onclick="openItems()">道具</button><button class="alt" onclick="openBosses()">首領</button></p>';
+ if(S.me)h+='<p class="row" style="max-width:720px">'+(canDo('createAuction')?'<button onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button>':'')+'<button class="alt" onclick="openItems()">道具</button><button class="alt" onclick="openBosses()">首領</button></p>';
  const filters=[['open','競拍中'],['pending_settle','待結算'],['delivery','待繳交'],['inventory','目前庫存'],['closed','已結標']];
  h+='<div class="subnav">'+filters.map(([k,n])=>`<button class="${auctionFilter===k?'on':'alt'}" onclick="auctionFilter='${k}';render()">${n}</button>`).join('')+'</div>';
  if(auctionFilter==='inventory'){
    const stocked=S.auctions.filter(a=>a.status==='inventory');
    const inv=S.drops.filter(d=>d.status==='inventory');
    h+=stocked.map(auctionCard).join('');
-   h+=inv.length?inv.map(d=>`<div class="card"><b>${esc(d.item)}</b> <span class="tag">掉寶庫存</span><div class="muted">${esc(d.location||'')}｜${esc(d.foundByName||'')}｜${dt(d.at)}${d.note?'｜'+esc(d.note):''}</div>${isCadre()?`<button class="danger small" onclick="if(confirm('確定刪除庫存「${esc(d.item)}」？刪了不能復原。'))act(()=>api('/api/drop/delete',{id:'${d.id}'}))">刪除</button>`:''}</div>`).join(''):(stocked.length?'':'<div class="card">目前庫存沒有物品（開單時選「先入庫，之後再標」就會放在這裡）</div>');
+   h+=inv.length?inv.map(d=>`<div class="card"><b>${esc(d.item)}</b> <span class="tag">掉寶庫存</span><div class="muted">${esc(d.location||'')}｜${esc(d.foundByName||'')}｜${dt(d.at)}${d.note?'｜'+esc(d.note):''}</div>${canDo('manageDrops')?`<button class="danger small" onclick="if(confirm('確定刪除庫存「${esc(d.item)}」？刪了不能復原。'))act(()=>api('/api/drop/delete',{id:'${d.id}'}))">刪除</button>`:''}</div>`).join(''):(stocked.length?'':'<div class="card">目前庫存沒有物品（開單時選「先入庫，之後再標」就會放在這裡）</div>');
  }else{
    const list=S.auctions.filter(a=>auctionFilter==='delivery'?a.delivery==='pending':a.status===auctionFilter);
    h+=list.length?list.map(auctionCard).join(''):'<div class="card">這個分頁目前沒有物品</div>';
@@ -425,8 +425,18 @@ function manage(){
  <button onclick="act(async()=>{const ids=[...document.querySelectorAll('.fd_chk:checked')].map(c=>c.value);const d=await api('/api/fund/distribute',{currency:$('#fd_cur').value,total:$('#fd_total').value,note:$('#fd_note').value,memberIds:ids});alert('分配完成，每人 '+d.share+'，共 '+d.count+' 人');})">平均分配</button></div>`;
  if(isAdmin()){
    const names={transfer:'轉帳',withdraw:'申請領取分紅',deposit:'申請入帳',market:'個人掛賣區',trend:'道具走勢',attendance:'出席率',pricing:'物品定價',drops:'掉寶追蹤',fund:'基金分配'};
-   h+=`<div class="card" id="sec-feat"><h3>功能權限（開關）</h3>${Object.entries(names).map(([k,n])=>`<p><label><input type="checkbox" class="ft_chk" value="${k}" ${feat(k)?'checked':''}> ${n}</label></p>`).join('')}
-   <button onclick="act(()=>{const o={};document.querySelectorAll('.ft_chk').forEach(c=>o[c.value]=c.checked);return api('/api/features/save',o);})">儲存功能開關</button></div>`;
+   const cadreNames={createAuction:'開單（快速開單、編輯競標、從庫存開標）',settleAuction:'開標／停止出價／結標／標記已繳交',deleteAuction:'刪除競標（未結標）',manageItems:'管理道具（新增／改名／刪除）',manageBosses:'管理首領＋記錄擊殺',manageDrops:'記錄掉寶／刪除庫存',recordAttendance:'記錄出席'};
+   const cadres=S.members.filter(m=>m.role==='cadre'&&m.status==='approved');
+   const canAdd=S.members.filter(m=>m.role==='member'&&m.status==='approved');
+   h+=`<div class="card" id="sec-feat"><h3>🎛️ 功能權限</h3>
+   <h4>幹部可以做的事情</h4><p class="muted">勾起來幹部才能做，沒勾的幹部按鈕會消失、也操作不了。最高管理員不受影響，全部都能做。</p>
+   ${Object.entries(cadreNames).map(([k,n])=>`<p><label><input type="checkbox" class="cp_chk" value="${k}" ${(!S.cadrePerms||S.cadrePerms[k]!==false)?'checked':''}> ${n}</label></p>`).join('')}
+   <h4 style="margin-top:18px">👥 新增幹部</h4>
+   ${cadres.length?cadres.map(m=>`<p>${esc(m.gameName)} <span class="tag">幹部</span> <button class="danger small" onclick="if(confirm('確定取消 ${esc(m.gameName)} 的幹部身分？'))act(()=>api('/api/cadre/remove',{id:'${m.id}'}))">取消幹部</button></p>`).join(''):'<p class="muted">目前還沒有幹部</p>'}
+   ${canAdd.length?`<div class="row"><select id="cadre_add_sel">${canAdd.map(m=>`<option value="${m.id}">${esc(m.gameName)}</option>`).join('')}</select><button class="alt" onclick="act(()=>api('/api/cadre/add',{id:$('#cadre_add_sel').value}))">新增為幹部</button></div>`:'<p class="muted">沒有可以新增的成員（要先審核通過的一般成員）</p>'}
+   <h4 style="margin-top:18px">全血盟功能開關</h4>
+   ${Object.entries(names).map(([k,n])=>`<p><label><input type="checkbox" class="ft_chk" value="${k}" ${feat(k)?'checked':''}> ${n}</label></p>`).join('')}
+   <button onclick="act(()=>{const o={cadrePerms:{}};document.querySelectorAll('.ft_chk').forEach(c=>o[c.value]=c.checked);document.querySelectorAll('.cp_chk').forEach(c=>o.cadrePerms[c.value]=c.checked);return api('/api/features/save',o);})">儲存功能權限</button></div>`;
    h+='<div class="card"><h3>成員帳戶總覽</h3><table><tr><th>成員</th><th>職位</th><th>天幣</th><th>元寶</th></tr>'+
    S.members.map(m=>`<tr><td>${esc(m.gameName)}</td><td>${roleName(m.role)}</td><td>${m.balance?m.balance['天幣']:''}</td><td>${m.balance?m.balance['元寶']:''}</td></tr>`).join('')+'</table></div>';
  }
@@ -534,13 +544,15 @@ function attendancePage(){
  const rate=my.length?Math.round(my.filter(a=>a.present).length/my.length*100):null;
  $('#app').innerHTML=`<h2>出席率</h2><div class="card">${rate!==null?`<p class="price">${rate}%</p>`:'<p>還沒有出席紀錄</p>'}
  ${my.map(a=>`<p>${a.date}：${a.present?'出席':'缺席'} ${esc(a.note||'')}</p>`).join('')}
- ${isCadre()?'<button onclick="go(\'manage\')">去記錄出席</button>':''}</div>`;
+ ${isAdmin()?'<button onclick="go(\'manage\')">去記錄出席</button>':''}</div>`
+ +(canDo('recordAttendance')&&!isAdmin()?`<div class="card"><h3>記錄出席（幹部）</h3><input id="at_date2" type="date" value="${new Date().toISOString().slice(0,10)}">${approvedMembers().map(m=>`<p><label><input type="checkbox" class="at_chk2" value="${m.id}" checked> ${esc(m.gameName)} 出席</label></p>`).join('')}<button onclick="act(()=>api('/api/attendance/record',{date:$('#at_date2').value,records:[...document.querySelectorAll('.at_chk2')].map(c=>({userId:c.value,present:c.checked}))}))">儲存出席</button></div>`:'');
 }
 function pricingPage(){
  $('#app').innerHTML='<h2>物品定價（參考價）</h2><div class="card">'+(S.itemPrices.length?'<table><tr><th>物品</th><th>參考價</th><th>備註</th></tr>'+S.itemPrices.map(p=>`<tr><td>${esc(p.item)}</td><td>${p.price} ${p.currency}</td><td>${esc(p.note||'')}</td></tr>`).join('')+'</table>':'尚未設定參考價')+(isAdmin()?'<p><button onclick="go(\'manage\')">設定參考價</button></p>':'')+'</div>';
 }
 function dropsPage(){
- $('#app').innerHTML='<h2>掉寶追蹤</h2><div class="card">'+(S.drops.length?'<table><tr><th>物品</th><th>地點</th><th>拾取者</th><th>時間</th><th>狀態</th></tr>'+S.drops.map(d=>`<tr><td>${esc(d.item)}</td><td>${esc(d.location||'')}</td><td>${esc(d.foundByName||'')}</td><td>${dt(d.at)}</td><td>${{inventory:'庫存中',auctioned:'已開標',distributed:'已分配'}[d.status]||d.status}</td></tr>`).join('')+'</table>':'還沒有掉寶紀錄')+(isCadre()?'<p><button onclick="go(\'manage\')">記錄掉寶</button></p>':'')+'</div>';
+ $('#app').innerHTML='<h2>掉寶追蹤</h2><div class="card">'+(S.drops.length?'<table><tr><th>物品</th><th>地點</th><th>拾取者</th><th>時間</th><th>狀態</th></tr>'+S.drops.map(d=>`<tr><td>${esc(d.item)}</td><td>${esc(d.location||'')}</td><td>${esc(d.foundByName||'')}</td><td>${dt(d.at)}</td><td>${{inventory:'庫存中',auctioned:'已開標',distributed:'已分配'}[d.status]||d.status}</td></tr>`).join('')+'</table>':'還沒有掉寶紀錄')+(isAdmin()?'<p><button onclick="go(\'manage\')">記錄掉寶</button></p>':'')+'</div>'
+ +(canDo('manageDrops')&&!isAdmin()?`<div class="card"><h3>記錄掉寶（幹部）</h3><input id="dr_item2" placeholder="掉寶物品名稱"><div class="row"><input id="dr_loc2" placeholder="地點（例如：傲慢之塔）"><select id="dr_by2">${approvedMembers().map(m=>`<option value="${m.id}">${esc(m.gameName)}</option>`).join('')}</select></div><input id="dr_note2" placeholder="備註（可留空）"><button onclick="act(()=>api('/api/drop/save',{item:$('#dr_item2').value,location:$('#dr_loc2').value,foundById:$('#dr_by2').value,note:$('#dr_note2').value}))">記錄掉寶（入庫存）</button></div>`:'');
 }
 
 function bossNext(b){
@@ -549,7 +561,7 @@ function bossNext(b){
 }
 function bossesPage(){
  const list=S.bosses||[];
- $('#app').innerHTML='<h2>👹 首領追蹤</h2><p class="muted">記錄首領擊殺時間和重生間隔，幹部可以更新擊殺。</p>'
+ $('#app').innerHTML='<h2>👹 首領追蹤</h2><p class="muted">記錄首領擊殺時間和重生間隔。</p>'
  +(list.length?list.map(b=>{const nx=bossNext(b);const ms=nx?nx-Date.now():null;
   return `<div class="card bidcard"><div class="bidtitle" style="font-size:22px">👹 ${esc(b.name)}</div>
   <div class="detail">
@@ -558,11 +570,11 @@ function bossesPage(){
   <div class="drow"><span>下次重生</span><b>${nx?dt(nx.toISOString())+(ms>0?'（⏳ 剩 '+Math.floor(ms/36e5)+' 小時 '+Math.floor(ms%36e5/6e4)+' 分）':'（✅ 已重生）'):'—'}</b></div>
   </div>
   ${b.kills&&b.kills.length?'<div class="muted" style="margin-top:8px">擊殺紀錄：'+b.kills.slice(0,5).map(k=>dt(k.at)+'（'+esc(k.byName||'')+'）').join('、')+'</div>':''}
-  ${isCadre()?`<div class="row" style="margin-top:10px"><input id="bk_at_${b.id}" type="datetime-local"><input id="bk_h_${b.id}" type="number" min="0" step="0.5" placeholder="重生間隔（小時）" value="${b.respawnHours||''}"></div>
+  ${canDo('manageBosses')?`<div class="row" style="margin-top:10px"><input id="bk_at_${b.id}" type="datetime-local"><input id="bk_h_${b.id}" type="number" min="0" step="0.5" placeholder="重生間隔（小時）" value="${b.respawnHours||''}"></div>
   <button class="goldbtn" onclick="recordKill('${b.id}')">記錄擊殺（時間留空＝現在）</button>`:''}
   </div>`;}).join('')
  :'<div class="empty">還沒有首領，幹部點大廳「首領」按鈕新增。</div>')
- +(isCadre()?'<p><button onclick="openBosses()">管理首領</button></p>':'');
+ +(canDo('manageBosses')?'<p><button onclick="openBosses()">管理首領</button></p>':'');
 }
 async function recordKill(id){
  const at=$('#bk_at_'+id).value;
@@ -573,11 +585,11 @@ function openBosses(){
  const list=S.bosses||[];
  $('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button>
  <h2>管理首領</h2><div class="sub">新增、改名、刪除</div>
- ${isCadre()?`<input id="bo_name" placeholder="輸入新首領名稱" onkeydown="if(event.key==='Enter')addBoss()">
+ ${canDo('manageBosses')?`<input id="bo_name" placeholder="輸入新首領名稱" onkeydown="if(event.key==='Enter')addBoss()">
  <button class="addbtn" onclick="addBoss()">＋ 新增</button>`
- :'<p class="muted" style="text-align:center">只有幹部和會長可以新增、改名、刪除首領，下面是已建立的首領。</p>'}
+ :'<p class="muted" style="text-align:center">目前你沒有管理首領的權限，下面是已建立的首領。</p>'}
  <p class="muted" style="margin:18px 0 4px">已建立的首領 <span style="float:right">${list.length} 項</span></p>
- ${list.length?list.map(b=>`<div class="itemrow">${isCadre()
+ ${list.length?list.map(b=>`<div class="itemrow">${canDo('manageBosses')
    ?`<input id="bo_${b.id}" value="${esc(b.name)}">
      <button class="iconbtn" title="改名" onclick="act(async()=>{await api('/api/boss/save',{id:'${b.id}',name:$('#bo_${b.id}').value});openBosses();})">✏️</button>
      <button class="iconbtn del" title="刪除" onclick="if(confirm('確定刪除首領「${esc(b.name)}」？'))act(async()=>{await api('/api/boss/save',{id:'${b.id}',delete:true});openBosses();})">🗑️</button>`
@@ -664,11 +676,11 @@ function openItems(){
  const list=S.items||[];
  $('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button>
  <h2>管理道具</h2><div class="sub">新增、改名、刪除</div>
- ${isCadre()?`<input id="it_name" placeholder="輸入新道具名稱" onkeydown="if(event.key==='Enter')addItem()">
+ ${canDo('manageItems')?`<input id="it_name" placeholder="輸入新道具名稱" onkeydown="if(event.key==='Enter')addItem()">
  <button class="addbtn" onclick="addItem()">＋ 新增</button>`
- :'<p class="muted" style="text-align:center">只有幹部和會長可以新增、改名、刪除道具，下面是已建立的道具。</p>'}
+ :'<p class="muted" style="text-align:center">目前你沒有管理道具的權限，下面是已建立的道具。</p>'}
  <p class="muted" style="margin:18px 0 4px">已建立的道具 <span style="float:right">${list.length} 項</span></p>
- ${list.length?list.map(i=>`<div class="itemrow">${isCadre()
+ ${list.length?list.map(i=>`<div class="itemrow">${canDo('manageItems')
    ?`<input id="it_${i.id}" value="${esc(i.name)}">
      <button class="alt small" onclick="act(async()=>{await api('/api/item/save',{id:'${i.id}',name:$('#it_${i.id}').value});openItems();})">改名</button>
      <button class="danger small" onclick="if(confirm('確定刪除道具「${esc(i.name)}」？'))act(async()=>{await api('/api/item/save',{id:'${i.id}',delete:true});openItems();})">刪除</button>`
