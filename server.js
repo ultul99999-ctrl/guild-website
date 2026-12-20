@@ -18,7 +18,7 @@ function defaultDb() {
     guild: { name: '沒有坎可以過', leader: '坎離', game: '天堂經典服' },
     vault: { '天幣': 0, '元寶': 0 },
     users: [], auctions: [], ledger: [], history: [], announcements: [], sessions: {},
-    requests: [], listings: [], itemPrices: [], drops: [], attendance: [], items: [], orderTemplates: [],
+    requests: [], listings: [], itemPrices: [], drops: [], attendance: [], items: [], orderTemplates: [], bosses: [],
     features: Object.fromEntries(FEATURES.map(f => [f, true]))
   };
 }
@@ -30,7 +30,7 @@ function normalize() {
   CUR.forEach(c => { if (typeof db.vault[c] !== 'number') db.vault[c] = 0; });
   db.features = { ...d.features, ...(db.features || {}) };
   db.users.forEach(u => { u.balance = u.balance || {}; CUR.forEach(c => { if (typeof u.balance[c] !== 'number') u.balance[c] = 0; }); });
-  db.auctions.forEach(a => { a.bids = a.bids || []; a.mode = a.mode === 'fixed' ? 'fixed' : 'bid'; a.location = ['warehouse','holder','given'].includes(a.location) ? a.location : 'holder'; a.locationName = a.locationName || ''; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; });
+  db.auctions.forEach(a => { a.bossId = a.bossId || null; a.bossName = a.bossName || ''; a.bids = a.bids || []; a.mode = a.mode === 'fixed' ? 'fixed' : 'bid'; a.location = ['warehouse','holder','given'].includes(a.location) ? a.location : 'holder'; a.locationName = a.locationName || ''; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; });
 }
 function load() {
   try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); normalize(); }
@@ -133,7 +133,7 @@ function publicState(me) {
     me: me ? { id: me.id, gameName: me.gameName, username: me.username, role: me.role, balance: me.balance } : null,
     members: db.users.filter(u => u.status === 'approved' || admin)
       .map(u => ({ id: u.id, gameName: u.gameName, username: admin ? u.username : undefined, role: u.role, status: u.status, balance: logged ? u.balance : undefined, createdAt: u.createdAt })),
-    auctions: db.auctions.map(a => ({ ...a, highestBidderName: a.highestBidderId ? nameOf(a.highestBidderId) : null, winnerName: a.winnerId ? nameOf(a.winnerId) : null, bids: a.bids.map(b => ({ ...b, name: nameOf(b.userId) })) })),
+    auctions: db.auctions.map(a => ({ ...a, createdByName: a.createdBy ? nameOf(a.createdBy) : '', highestBidderName: a.highestBidderId ? nameOf(a.highestBidderId) : null, winnerName: a.winnerId ? nameOf(a.winnerId) : null, bids: a.bids.map(b => ({ ...b, name: nameOf(b.userId) })) })),
     ledger: logged ? db.ledger.map(l => ({ ...l, memberName: nameOf(l.memberId) })) : [],
     history: logged ? db.history : [],
     announcements: db.announcements,
@@ -141,9 +141,10 @@ function publicState(me) {
     listings: db.listings.map(l => ({ ...l, sellerName: nameOf(l.sellerId), buyerName: l.buyerId ? nameOf(l.buyerId) : null })),
     itemPrices: db.itemPrices,
     items: logged ? db.items : [],
+    bosses: logged ? db.bosses : [],
     myOrders: logged ? (db.orderTemplates.filter(t => t.userId === me.id).length
       ? db.orderTemplates.filter(t => t.userId === me.id)
-      : db.auctions.filter(a => a.createdBy === me.id).map(a => ({ id: 'auction:' + a.id, item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], timing: a.status === 'inventory' ? 'stock' : 'now', createdAt: a.createdAt }))) : [],
+      : db.auctions.filter(a => a.createdBy === me.id).map(a => ({ id: 'auction:' + a.id, item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], bossId: a.bossId || null, bossName: a.bossName || '', timing: a.status === 'inventory' ? 'stock' : 'now', createdAt: a.createdAt }))) : [],
     drops: logged ? db.drops.map(d => ({ ...d, foundByName: d.foundById ? nameOf(d.foundById) : (d.foundByName || '') })) : [],
     attendance: logged ? db.attendance.filter(a => cadre || a.userId === me.id).map(a => ({ ...a, userName: nameOf(a.userId) })) : [],
     trend: logged && db.features.trend ? priceTrend() : []
@@ -316,7 +317,9 @@ const server = http.createServer(async (req, res) => {
       if (location === 'given' && !locationName) return err(res, '請填道具給了誰');
       const startPrice = Math.max(0, Math.floor(Number(b.startPrice) || 0));
       if (mode === 'fixed' && !startPrice) return err(res, '固定金額請填價格');
-      const fields = { item: String(b.item).slice(0, 60), currency: b.currency, mode, location, locationName, startPrice, minIncrement: Math.max(1, Math.floor(Number(b.minIncrement) || 100)), endsAt: b.endsAt || null, dividendIds: Array.isArray(b.dividendIds) ? b.dividendIds : [], note: b.note || '' };
+      const boss = b.bossId ? db.bosses.find(x => x.id === b.bossId) : (b.bossName ? db.bosses.find(x => x.name === String(b.bossName).trim()) : null);
+      if ((b.bossId || b.bossName) && !boss) return err(res, '找不到這個首領，請先在「首領」管理新增');
+      const fields = { item: String(b.item).slice(0, 60), currency: b.currency, mode, location, locationName, bossId: boss ? boss.id : null, bossName: boss ? boss.name : '', startPrice, minIncrement: Math.max(1, Math.floor(Number(b.minIncrement) || 100)), endsAt: b.endsAt || null, dividendIds: Array.isArray(b.dividendIds) ? b.dividendIds : [], note: b.note || '' };
       const stock = b.timing === 'stock';
       if (b.id) {
         const a = db.auctions.find(x => x.id === b.id);
@@ -357,17 +360,71 @@ const server = http.createServer(async (req, res) => {
       }
       save(); return send(res, 200, { ok: true });
     }
+    // 首領管理：新增／改名／刪除（幹部與管理員），成員只能看
+    if (p === '/api/boss/save') {
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以管理首領');
+      if (b.id && b.delete) {
+        const bo = db.bosses.find(x => x.id === b.id);
+        if (!bo) return err(res, '找不到首領');
+        db.bosses = db.bosses.filter(x => x.id !== b.id);
+        log(`${me.gameName} 刪除首領「${bo.name}」。`, me.gameName); save();
+        return send(res, 200, { ok: true });
+      }
+      const name = String(b.name || '').trim().slice(0, 60);
+      if (!name) return err(res, '請輸入首領名稱');
+      if (db.bosses.some(x => x.name === name && x.id !== b.id)) return err(res, '這個首領已經建立過了');
+      const respawnHours = b.respawnHours !== undefined && b.respawnHours !== '' ? Math.max(0, Number(b.respawnHours) || 0) : undefined;
+      if (b.id) {
+        const bo = db.bosses.find(x => x.id === b.id);
+        if (!bo) return err(res, '找不到首領');
+        if (bo.name !== name) { log(`${me.gameName} 把首領「${bo.name}」改名為「${name}」。`, me.gameName); db.auctions.forEach(a => { if (a.bossId === bo.id) a.bossName = name; }); }
+        bo.name = name;
+        if (respawnHours !== undefined) bo.respawnHours = respawnHours;
+      } else {
+        db.bosses.unshift({ id: id(), name, respawnHours: respawnHours || 0, lastKilledAt: null, kills: [], createdBy: me.id, createdAt: now() });
+        log(`${me.gameName} 新增首領「${name}」。`, me.gameName);
+      }
+      save(); return send(res, 200, { ok: true });
+    }
+    // 首領追蹤：記錄擊殺時間、設定重生間隔（幹部與管理員）
+    if (p === '/api/boss/kill') {
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以記錄擊殺');
+      const bo = db.bosses.find(x => x.id === b.id);
+      if (!bo) return err(res, '找不到首領');
+      if (b.respawnHours !== undefined && b.respawnHours !== '') bo.respawnHours = Math.max(0, Number(b.respawnHours) || 0);
+      const at = b.at && !isNaN(Date.parse(b.at)) ? new Date(b.at).toISOString() : now();
+      bo.lastKilledAt = at;
+      bo.kills = bo.kills || [];
+      bo.kills.unshift({ at, by: me.id, byName: me.gameName });
+      bo.kills = bo.kills.slice(0, 100);
+      log(`${me.gameName} 記錄擊殺首領「${bo.name}」${bo.respawnHours ? `，重生間隔 ${bo.respawnHours} 小時` : ''}。`, me.gameName);
+      save(); return send(res, 200, { ok: true, lastKilledAt: at, respawnHours: bo.respawnHours });
+    }
+    // 撤銷自己的出價（競拍中）
+    if (p === '/api/bid/withdraw') {
+      autoClose();
+      const a = db.auctions.find(x => x.id === b.auctionId);
+      if (!a || a.status !== 'open') return err(res, '競標已結束，無法撤銷出價');
+      if (!a.bids.some(x => x.userId === me.id)) return err(res, '你還沒有對這件出價');
+      a.bids = a.bids.filter(x => x.userId !== me.id);
+      if (a.bids.length) {
+        const top = a.bids.reduce((m, x) => x.amount > m.amount ? x : m, a.bids[0]);
+        a.currentPrice = top.amount; a.highestBidderId = top.userId;
+      } else { a.currentPrice = a.startPrice; a.highestBidderId = null; }
+      log(`${me.gameName} 撤銷對「${a.item}」的出價。`, me.gameName); save();
+      return send(res, 200, { ok: true });
+    }
     // 快速開單：用自己之前的開單設定一鍵重送
     if (p === '/api/auction/quick') {
       if (!isCadre(me)) return err(res, '只有幹部和會長可以開單');
       let t = db.orderTemplates.find(x => x.id === b.id && x.userId === me.id);
       if (!t && String(b.id || '').startsWith('auction:')) {
         const a = db.auctions.find(x => x.id === String(b.id).slice(8) && x.createdBy === me.id);
-        if (a) t = { item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], timing: a.status === 'inventory' ? 'stock' : 'now' };
+        if (a) t = { item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], bossId: a.bossId || null, bossName: a.bossName || '', timing: a.status === 'inventory' ? 'stock' : 'now' };
       }
       if (!t) return err(res, '找不到這筆開單紀錄');
       const stock = t.timing === 'stock';
-      const fields = { item: t.item, currency: t.currency, mode: t.mode === 'fixed' ? 'fixed' : 'bid', location: t.location || 'holder', locationName: t.locationName || '', startPrice: t.startPrice || 0, minIncrement: t.minIncrement || 100, endsAt: null, dividendIds: t.dividendIds || [], note: t.note || '' };
+      const fields = { item: t.item, currency: t.currency, mode: t.mode === 'fixed' ? 'fixed' : 'bid', location: t.location || 'holder', locationName: t.locationName || '', startPrice: t.startPrice || 0, minIncrement: t.minIncrement || 100, endsAt: null, dividendIds: t.dividendIds || [], bossId: t.bossId || null, bossName: t.bossName || '', note: t.note || '' };
       db.auctions.unshift({ id: id(), ...fields, currentPrice: fields.startPrice, highestBidderId: null, winnerId: null, status: stock ? 'inventory' : 'open', delivery: null, bids: [], createdAt: now(), createdBy: me.id });
       log(`${me.gameName} 快速開單「${fields.item}」，${fields.mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPrice} ${fields.currency}。`, me.gameName);
       save(); return send(res, 200, { ok: true, stock });
