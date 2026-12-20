@@ -23,6 +23,7 @@ function defaultGuild(name, leader, gid) {
     users: [], auctions: [], ledger: [], history: [], announcements: [],
     requests: [], listings: [], itemPrices: [], drops: [], attendance: [], items: [], orderTemplates: [], bosses: [],
     features: Object.fromEntries(FEATURES.map(f => [f, true])),
+    exchangeRate: 100, // 預設匯率：1 元寶 = 100 天幣
     expiresAt: null, suspended: false
   };
 }
@@ -39,10 +40,42 @@ function normalizeGuild(g) {
     if (g.expiresAt && isNaN(Date.parse(g.expiresAt))) g.expiresAt = null;
     g.suspended = !!g.suspended;
   }
+  if (!(Number(g.exchangeRate) > 0)) g.exchangeRate = 100;
   CUR.forEach(c => { if (typeof g.vault[c] !== 'number') g.vault[c] = 0; });
   g.features = { ...d.features, ...(g.features || {}) };
   g.users.forEach(u => { u.balance = u.balance || {}; CUR.forEach(c => { if (typeof u.balance[c] !== 'number') u.balance[c] = 0; }); });
-  g.auctions.forEach(a => { a.bossId = a.bossId || null; a.bossName = a.bossName || ''; a.bids = a.bids || []; a.mode = a.mode === 'fixed' ? 'fixed' : 'bid'; a.location = ['warehouse','holder','given'].includes(a.location) ? a.location : 'holder'; a.locationName = a.locationName || ''; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; });
+  g.auctions.forEach(a => { a.bossId = a.bossId || null; a.bossName = a.bossName || ''; a.bids = a.bids || []; a.mode = a.mode === 'fixed' ? 'fixed' : 'bid'; a.location = ['warehouse','holder','given'].includes(a.location) ? a.location : 'holder'; a.locationName = a.locationName || ''; if (a.status === 'closed' && a.winnerId && !a.delivery) a.delivery = 'pending'; normalizeAuctionPrices(a, g.exchangeRate); });
+}
+// ---- 雙幣換算：以天幣為基準，rate = 1 元寶換多少天幣 ----
+const round2 = n => Math.round(n * 100) / 100;
+const toBase = (amount, currency, rate) => currency === '元寶' ? amount * rate : amount;
+function setCurrent(a, base, currency, amount) {
+  a.currentPriceBase = round2(base);
+  a.currentPriceTian = round2(base);
+  a.currentPriceYuan = a.rate > 0 ? round2(base / a.rate) : 0;
+  if (currency) { a.currency = currency; a.currentPrice = amount; }
+}
+// 舊競標相容：只有單一幣別價格時，用公會匯率補出另一幣別
+function normalizeAuctionPrices(a, guildRate) {
+  a.currency = CUR.includes(a.currency) ? a.currency : '天幣';
+  a.startPrice = Number(a.startPrice) || 0;
+  if (!(Number(a.rate) > 0)) {
+    a.rate = (Number(a.startPriceTian) > 0 && Number(a.startPriceYuan) > 0)
+      ? a.startPriceTian / a.startPriceYuan : (Number(guildRate) > 0 ? Number(guildRate) : 100);
+  }
+  if (a.startPriceTian === undefined || a.startPriceYuan === undefined) {
+    if (a.currency === '元寶') { a.startPriceYuan = a.startPrice; a.startPriceTian = round2(a.startPrice * a.rate); }
+    else { a.startPriceTian = a.startPrice; a.startPriceYuan = a.rate > 0 ? round2(a.startPrice / a.rate) : 0; }
+  }
+  a.startPriceTian = Number(a.startPriceTian) || 0;
+  a.startPriceYuan = Number(a.startPriceYuan) || 0;
+  a.bids = a.bids || [];
+  a.bids.forEach(b => { if (!CUR.includes(b.currency)) b.currency = a.currency; if (b.amountBase === undefined) b.amountBase = round2(toBase(Number(b.amount) || 0, b.currency, a.rate)); });
+  const top = a.bids.length ? a.bids.reduce((m, x) => x.amountBase > m.amountBase ? x : m, a.bids[0]) : null;
+  if (top && a.status !== 'closed') setCurrent(a, top.amountBase, top.currency, top.amount);
+  else if (a.currentPriceBase === undefined) setCurrent(a, toBase(a.currentPrice || a.startPrice, a.currency, a.rate));
+  else setCurrent(a, a.currentPriceBase);
+  if (!a.winnerCurrency && a.winnerId) { a.winnerCurrency = a.currency; a.winnerAmount = a.currentPrice; }
 }
 function load() {
   try {
@@ -97,7 +130,11 @@ function settle(a) {
   a.status = 'closed'; a.settledAt = now();
   if (!a.highestBidderId) { a.delivery = 'none'; log(`競標「${a.item}」無人出價，流標。`); return; }
   a.winnerId = a.highestBidderId; a.delivery = 'pending';
-  const price = a.currentPrice, cur = a.currency;
+  const winBid = a.bids.filter(x => x.userId === a.winnerId).reduce((m, x) => (!m || (x.amountBase || 0) > (m.amountBase || 0)) ? x : m, null);
+  const price = winBid ? winBid.amount : a.currentPrice;
+  const cur = winBid && CUR.includes(winBid.currency) ? winBid.currency : a.currency;
+  a.winnerCurrency = cur; a.winnerAmount = price; a.currency = cur; a.currentPrice = price;
+  if (winBid) setCurrent(a, winBid.amountBase !== undefined ? winBid.amountBase : toBase(price, cur, a.rate || 100), cur, price);
   adjust(a.winnerId, cur, -price);
   addLedger(a.winnerId, cur, -price, '競標得標', a.item);
   let targets = (a.dividendIds && a.dividendIds.length ? a.dividendIds : db.users.filter(u => u.status === 'approved').map(u => u.id))
@@ -189,7 +226,7 @@ function publicState(me, guild) {
   const guilds = root.guilds.map(g => ({ id: g.id, name: g.guild.name, leader: g.guild.leader, game: g.guild.game, hasAdmin: g.users.some(u => u.role === 'admin') }));
   if (!me || !guild) {
     const m = mainGuild();
-    return { guild: m.guild, guildId: m.id, guilds, notice: publicState.notice || null, vault: { '天幣': 0, '元寶': 0 }, currencies: CUR,
+    return { guild: m.guild, guildId: m.id, guilds, exchangeRate: m.exchangeRate || 100, notice: publicState.notice || null, vault: { '天幣': 0, '元寶': 0 }, currencies: CUR,
       features: Object.fromEntries(FEATURES.map(f => [f, true])),
       hasAdmin: m.users.some(u => u.role === 'admin'), me: null, members: [], auctions: [], ledger: [],
       history: [], announcements: [], requests: [], listings: [], itemPrices: [], items: [], bosses: [],
@@ -199,7 +236,7 @@ function publicState(me, guild) {
   const logged = true, admin = isAdmin(me), cadre = isCadre(me);
   const superAdmin = isSuperAdmin(db, me);
   return {
-    guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features,
+    guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features, exchangeRate: db.exchangeRate || 100,
     expiresAt: db.id === 'main' ? null : db.expiresAt, suspended: !!db.suspended,
     daysLeft: guildDaysLeft(db), guildStatus: guildStatus(db), isSuperAdmin: superAdmin,
     superGuilds: superAdmin ? root.guilds.map(guildSummary) : [],
@@ -218,7 +255,7 @@ function publicState(me, guild) {
     bosses: logged ? db.bosses : [],
     myOrders: logged ? (db.orderTemplates.filter(t => t.userId === me.id).length
       ? db.orderTemplates.filter(t => t.userId === me.id)
-      : db.auctions.filter(a => a.createdBy === me.id).map(a => ({ id: 'auction:' + a.id, item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], bossId: a.bossId || null, bossName: a.bossName || '', timing: a.status === 'inventory' ? 'stock' : 'now', createdAt: a.createdAt }))) : [],
+      : db.auctions.filter(a => a.createdBy === me.id).map(a => ({ id: 'auction:' + a.id, item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, startPriceTian: a.startPriceTian, startPriceYuan: a.startPriceYuan, rate: a.rate, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], bossId: a.bossId || null, bossName: a.bossName || '', timing: a.status === 'inventory' ? 'stock' : 'now', createdAt: a.createdAt }))) : [],
     drops: logged ? db.drops.map(d => ({ ...d, foundByName: d.foundById ? nameOf(d.foundById) : (d.foundByName || '') })) : [],
     attendance: logged ? db.attendance.filter(a => cadre || a.userId === me.id).map(a => ({ ...a, userName: nameOf(a.userId) })) : [],
     trend: logged && db.features.trend ? priceTrend() : []
@@ -420,50 +457,78 @@ const server = http.createServer(async (req, res) => {
       autoClose();
       const a = db.auctions.find(x => x.id === b.auctionId);
       if (!a || a.status !== 'open') return err(res, '競標已結束或不存在');
+      normalizeAuctionPrices(a, db.exchangeRate);
+      const cur = CUR.includes(b.currency) ? b.currency : a.currency;
       if (a.mode === 'fixed') {
-        const price = a.startPrice;
+        const price = cur === '元寶' ? a.startPriceYuan : a.startPriceTian;
         if (!price) return err(res, '固定金額尚未設定價格');
-        if (me.balance[a.currency] < price) return err(res, `餘額不足，你只有 ${me.balance[a.currency]} ${a.currency}，固定金額需要 ${price} ${a.currency}`);
-        a.currentPrice = price; a.highestBidderId = me.id;
-        a.bids.push({ userId: me.id, amount: price, at: now() });
-        log(`${me.gameName} 以固定金額 ${price} ${a.currency} 買下「${a.item}」。`, me.gameName);
+        if (me.balance[cur] < price) return err(res, `餘額不足，你只有 ${me.balance[cur]} ${cur}，固定金額需要 ${price} ${cur}`);
+        const base = toBase(price, cur, a.rate);
+        a.highestBidderId = me.id;
+        a.bids.push({ userId: me.id, amount: price, currency: cur, amountBase: round2(base), at: now() });
+        setCurrent(a, base, cur, price);
+        log(`${me.gameName} 以固定金額 ${price} ${cur} 買下「${a.item}」。`, me.gameName);
         settle(a); save();
-        return send(res, 200, { ok: true, fixed: true });
+        return send(res, 200, { ok: true, fixed: true, currency: cur, amount: price });
       }
       const amount = Math.floor(Number(b.amount));
-      const min = a.bids.length ? a.currentPrice + a.minIncrement : a.startPrice;
-      if (!amount || amount < min) return err(res, `出價至少要 ${min} ${a.currency}`);
-      a.currentPrice = amount; a.highestBidderId = me.id;
-      a.bids.push({ userId: me.id, amount, at: now() });
-      log(`${me.gameName} 對「${a.item}」出價 ${amount} ${a.currency}。`, me.gameName); save();
-      return send(res, 200, { ok: true });
+      const startBase = a.startPriceTian;
+      const minBase = a.bids.length ? a.currentPriceBase + a.minIncrement : startBase;
+      const amountBase = toBase(amount, cur, a.rate);
+      if (!amount || amountBase < minBase - 1e-9) {
+        const minCur = cur === '元寶' ? Math.ceil(minBase / a.rate) : Math.ceil(minBase);
+        return err(res, `出價至少要 ${minCur} ${cur}（約 ${round2(minBase)} 天幣／${round2(minBase / a.rate)} 元寶）`);
+      }
+      a.highestBidderId = me.id;
+      a.bids.push({ userId: me.id, amount, currency: cur, amountBase: round2(amountBase), at: now() });
+      setCurrent(a, amountBase, cur, amount);
+      log(`${me.gameName} 對「${a.item}」出價 ${amount} ${cur}（約 ${round2(amountBase)} 天幣／${round2(amountBase / a.rate)} 元寶）。`, me.gameName); save();
+      return send(res, 200, { ok: true, currency: cur, amount, amountBase: round2(amountBase) });
     }
     // 開單／編輯（幹部與管理員）
     if (p === '/api/auction/save') {
       if (!isCadre(me)) return err(res, '只有幹部和會長可以開單');
-      if (!b.item || !CUR.includes(b.currency)) return err(res, '請填物品名稱並選擇幣別');
+      if (!b.item) return err(res, '請填物品名稱');
       const mode = b.mode === 'fixed' ? 'fixed' : 'bid';
       const location = ['warehouse', 'holder', 'given'].includes(b.location) ? b.location : 'holder';
       const locationName = location === 'given' ? String(b.locationName || '').slice(0, 30) : '';
       if (location === 'given' && !locationName) return err(res, '請填道具給了誰');
-      const startPrice = Math.max(0, Math.floor(Number(b.startPrice) || 0));
-      if (mode === 'fixed' && !startPrice) return err(res, '固定金額請填價格');
+      // 雙幣價格：兩個都填用兩者算換算率；只填一個用公會預設匯率換算
+      let priceTian = Math.max(0, Number(b.priceTian ?? b.startPriceTian) || 0);
+      let priceYuan = Math.max(0, Number(b.priceYuan ?? b.startPriceYuan) || 0);
+      if (!priceTian && !priceYuan && Number(b.startPrice) > 0) {
+        if (b.currency === '元寶') priceYuan = Number(b.startPrice); else priceTian = Number(b.startPrice);
+      }
+      const guildRate = Number(db.exchangeRate) > 0 ? Number(db.exchangeRate) : 100;
+      let rate;
+      if (priceTian > 0 && priceYuan > 0) rate = priceTian / priceYuan;
+      else if (priceTian > 0) { rate = guildRate; priceYuan = round2(priceTian / rate); }
+      else if (priceYuan > 0) { rate = guildRate; priceTian = round2(priceYuan * rate); }
+      else rate = guildRate;
+      const startPrice = priceTian;
+      if (mode === 'fixed' && !priceTian && !priceYuan) return err(res, '固定金額請填價格（天幣或元寶至少填一個）');
       const boss = b.bossId ? db.bosses.find(x => x.id === b.bossId) : (b.bossName ? db.bosses.find(x => x.name === String(b.bossName).trim()) : null);
       if ((b.bossId || b.bossName) && !boss) return err(res, '找不到這個首領，請先在「首領」管理新增');
-      const fields = { item: String(b.item).slice(0, 60), currency: b.currency, mode, location, locationName, bossId: boss ? boss.id : null, bossName: boss ? boss.name : '', startPrice, minIncrement: Math.max(1, Math.floor(Number(b.minIncrement) || 100)), endsAt: b.endsAt || null, dividendIds: Array.isArray(b.dividendIds) ? b.dividendIds : [], note: b.note || '' };
+      const fields = { item: String(b.item).slice(0, 60), currency: '天幣', mode, location, locationName, bossId: boss ? boss.id : null, bossName: boss ? boss.name : '', startPrice, startPriceTian: priceTian, startPriceYuan: priceYuan, rate, minIncrement: Math.max(1, Math.floor(Number(b.minIncrement) || 100)), endsAt: b.endsAt || null, dividendIds: Array.isArray(b.dividendIds) ? b.dividendIds : [], note: b.note || '' };
       const stock = b.timing === 'stock';
       if (b.id) {
         const a = db.auctions.find(x => x.id === b.id);
         if (!a) return err(res, '找不到競標');
+        const hadBids = a.bids && a.bids.length;
+        const oldRate = a.rate;
         Object.assign(a, fields);
-        if (a.status === 'inventory' && !stock) { a.status = 'open'; a.currentPrice = fields.startPrice; log(`${me.gameName} 把庫存「${a.item}」開標，${mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPrice} ${fields.currency}。`, me.gameName); }
+        if (hadBids && oldRate > 0) a.rate = oldRate; // 已有出價就不換換算率，避免比價基準跑掉
+        if (!hadBids) setCurrent(a, a.startPriceTian, '天幣', a.startPriceTian);
+        if (a.status === 'inventory' && !stock) { a.status = 'open'; if (!hadBids) setCurrent(a, a.startPriceTian, '天幣', a.startPriceTian); log(`${me.gameName} 把庫存「${a.item}」開標，${mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPriceTian} 天幣／${fields.startPriceYuan} 元寶。`, me.gameName); }
         else if (a.status === 'open' && stock && !a.bids.length) { a.status = 'inventory'; log(`${me.gameName} 把「${a.item}」先入庫，之後再標。`, me.gameName); }
         else log(`${me.gameName} 編輯競標「${a.item}」。`, me.gameName);
       } else {
-        db.auctions.unshift({ id: id(), ...fields, currentPrice: fields.startPrice, highestBidderId: null, winnerId: null, status: stock ? 'inventory' : 'open', delivery: null, bids: [], createdAt: now(), createdBy: me.id });
+        const na = { id: id(), ...fields, currentPrice: fields.startPriceTian, highestBidderId: null, winnerId: null, status: stock ? 'inventory' : 'open', delivery: null, bids: [], createdAt: now(), createdBy: me.id };
+        setCurrent(na, na.startPriceTian, '天幣', na.startPriceTian);
+        db.auctions.unshift(na);
         db.orderTemplates.unshift({ id: id(), userId: me.id, ...fields, timing: stock ? 'stock' : 'now', createdAt: now() });
         db.orderTemplates = db.orderTemplates.slice(0, 200);
-        log(stock ? `${me.gameName} 把「${fields.item}」先入庫，之後再標。` : `${me.gameName} 開單「${fields.item}」，${mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPrice} ${fields.currency}。`, me.gameName);
+        log(stock ? `${me.gameName} 把「${fields.item}」先入庫，之後再標。` : `${me.gameName} 開單「${fields.item}」，${mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPriceTian} 天幣／${fields.startPriceYuan} 元寶（1 元寶 = ${round2(fields.rate)} 天幣）。`, me.gameName);
       }
       save(); return send(res, 200, { ok: true });
     }
@@ -538,10 +603,11 @@ const server = http.createServer(async (req, res) => {
       if (!a || a.status !== 'open') return err(res, '競標已結束，無法撤銷出價');
       if (!a.bids.some(x => x.userId === me.id)) return err(res, '你還沒有對這件出價');
       a.bids = a.bids.filter(x => x.userId !== me.id);
+      normalizeAuctionPrices(a, db.exchangeRate);
       if (a.bids.length) {
-        const top = a.bids.reduce((m, x) => x.amount > m.amount ? x : m, a.bids[0]);
-        a.currentPrice = top.amount; a.highestBidderId = top.userId;
-      } else { a.currentPrice = a.startPrice; a.highestBidderId = null; }
+        const top = a.bids.reduce((m, x) => (x.amountBase || 0) > (m.amountBase || 0) ? x : m, a.bids[0]);
+        a.highestBidderId = top.userId; setCurrent(a, top.amountBase, top.currency, top.amount);
+      } else { a.highestBidderId = null; setCurrent(a, a.startPriceTian, '天幣', a.startPriceTian); }
       log(`${me.gameName} 撤銷對「${a.item}」的出價。`, me.gameName); save();
       return send(res, 200, { ok: true });
     }
@@ -551,13 +617,16 @@ const server = http.createServer(async (req, res) => {
       let t = db.orderTemplates.find(x => x.id === b.id && x.userId === me.id);
       if (!t && String(b.id || '').startsWith('auction:')) {
         const a = db.auctions.find(x => x.id === String(b.id).slice(8) && x.createdBy === me.id);
-        if (a) t = { item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], bossId: a.bossId || null, bossName: a.bossName || '', timing: a.status === 'inventory' ? 'stock' : 'now' };
+        if (a) t = { item: a.item, currency: a.currency, mode: a.mode, location: a.location, locationName: a.locationName, startPrice: a.startPrice, startPriceTian: a.startPriceTian, startPriceYuan: a.startPriceYuan, rate: a.rate, minIncrement: a.minIncrement, dividendIds: a.dividendIds || [], bossId: a.bossId || null, bossName: a.bossName || '', timing: a.status === 'inventory' ? 'stock' : 'now' };
       }
       if (!t) return err(res, '找不到這筆開單紀錄');
       const stock = t.timing === 'stock';
-      const fields = { item: t.item, currency: t.currency, mode: t.mode === 'fixed' ? 'fixed' : 'bid', location: t.location || 'holder', locationName: t.locationName || '', startPrice: t.startPrice || 0, minIncrement: t.minIncrement || 100, endsAt: null, dividendIds: t.dividendIds || [], bossId: t.bossId || null, bossName: t.bossName || '', note: t.note || '' };
-      db.auctions.unshift({ id: id(), ...fields, currentPrice: fields.startPrice, highestBidderId: null, winnerId: null, status: stock ? 'inventory' : 'open', delivery: null, bids: [], createdAt: now(), createdBy: me.id });
-      log(`${me.gameName} 快速開單「${fields.item}」，${fields.mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPrice} ${fields.currency}。`, me.gameName);
+      const fields = { item: t.item, currency: '天幣', mode: t.mode === 'fixed' ? 'fixed' : 'bid', location: t.location || 'holder', locationName: t.locationName || '', startPrice: t.startPriceTian ?? t.startPrice ?? 0, startPriceTian: t.startPriceTian, startPriceYuan: t.startPriceYuan, rate: t.rate, minIncrement: t.minIncrement || 100, endsAt: null, dividendIds: t.dividendIds || [], bossId: t.bossId || null, bossName: t.bossName || '', note: t.note || '' };
+      const na = { id: id(), ...fields, currentPrice: fields.startPrice, highestBidderId: null, winnerId: null, status: stock ? 'inventory' : 'open', delivery: null, bids: [], createdAt: now(), createdBy: me.id };
+      normalizeAuctionPrices(na, db.exchangeRate);
+      setCurrent(na, na.startPriceTian, '天幣', na.startPriceTian);
+      db.auctions.unshift(na);
+      log(`${me.gameName} 快速開單「${fields.item}」，${fields.mode === 'fixed' ? '固定金額' : '起標'} ${na.startPriceTian} 天幣／${na.startPriceYuan} 元寶。`, me.gameName);
       save(); return send(res, 200, { ok: true, stock });
     }
     // 從庫存開標
@@ -565,7 +634,7 @@ const server = http.createServer(async (req, res) => {
       if (!isCadre(me)) return err(res, '只有幹部和會長可以開標');
       const a = db.auctions.find(x => x.id === b.id);
       if (!a || a.status !== 'inventory') return err(res, '這件不在庫存');
-      a.status = 'open'; a.currentPrice = a.startPrice;
+      a.status = 'open'; normalizeAuctionPrices(a, db.exchangeRate); if (!a.bids.length) setCurrent(a, a.startPriceTian, '天幣', a.startPriceTian);
       log(`${me.gameName} 把庫存「${a.item}」開標。`, me.gameName); save();
       return send(res, 200, { ok: true });
     }
@@ -703,6 +772,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/guild/save') {
       if (b.name && root.guilds.some(g => g.id !== db.id && g.guild.name === String(b.name).trim())) return err(res, '這個血盟名稱已被其他血盟使用');
       ['name', 'leader', 'game'].forEach(k => { if (b[k]) db.guild[k] = String(b[k]).trim().slice(0, 30); });
+      if (b.exchangeRate !== undefined && b.exchangeRate !== '') {
+        const r = Number(b.exchangeRate);
+        if (!(r > 0)) return err(res, '匯率要填大於 0 的數字（1 元寶換多少天幣）');
+        db.exchangeRate = r;
+      }
       log('會長更新公會資料。', me.gameName); save(); return send(res, 200, { ok: true });
     }
     if (p === '/api/announcement/save') {
