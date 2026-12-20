@@ -9,7 +9,7 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 const CUR = ['天幣', '元寶'];
 const FEATURES = ['transfer', 'withdraw', 'deposit', 'market', 'trend', 'attendance', 'pricing', 'drops', 'fund'];
 // 幹部可以做的事情：最高管理員在「功能權限」開關，預設全部開放
-const CADRE_PERMS = ['createAuction', 'settleAuction', 'deleteAuction', 'manageItems', 'manageBosses', 'manageDrops', 'recordAttendance'];
+const CADRE_PERMS = ['createAuction', 'settleAuction', 'deleteAuction', 'manageItems', 'manageBosses', 'manageDrops'];
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 
@@ -258,7 +258,7 @@ function publicState(me, guild) {
       .map(u => ({ id: u.id, gameName: u.gameName, username: admin ? u.username : undefined, role: u.role, status: u.status, balance: (admin || u.id === me.id) ? u.balance : undefined, createdAt: u.createdAt })),
     auctions: db.auctions.map(a => ({ ...a, createdByName: a.createdBy ? nameOf(a.createdBy) : '', highestBidderName: a.highestBidderId ? nameOf(a.highestBidderId) : null, winnerName: a.winnerId ? nameOf(a.winnerId) : null, bids: a.bids.map(b => ({ ...b, name: nameOf(b.userId) })) })),
     ledger: db.ledger.filter(l => admin || l.memberId === me.id).map(l => ({ ...l, memberName: nameOf(l.memberId) })),
-    history: logged ? db.history : [],
+    history: admin ? db.history : [], // 操作日誌只有最高管理員看得到
     announcements: db.announcements,
     requests: logged ? db.requests.filter(r => admin || r.userId === me.id).map(r => ({ ...r, userName: nameOf(r.userId) })) : [],
     listings: db.listings.map(l => ({ ...l, sellerName: nameOf(l.sellerId), buyerName: l.buyerId ? nameOf(l.buyerId) : null })),
@@ -795,10 +795,10 @@ const server = http.createServer(async (req, res) => {
       save(); return send(res, 200, { ok: true });
     }
 
-    // ---- 出席率（幹部／管理員記錄） ----
+    // ---- 出席紀錄（只有最高管理員可以記錄／更改） ----
     if (p === '/api/attendance/record') {
       if (featureOff(res, 'attendance')) return;
-      if (!cadreCan(me, 'recordAttendance')) return err(res, '最高管理員沒有開放幹部記錄出席');
+      if (!isAdmin(me)) return err(res, '只有最高管理員可以記錄出席');
       const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : new Date().toISOString().slice(0, 10);
       const records = Array.isArray(b.records) ? b.records : [{ userId: b.userId, present: b.present }];
       let count = 0;
