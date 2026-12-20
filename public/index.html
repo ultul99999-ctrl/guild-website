@@ -61,6 +61,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 .divbox{max-height:150px;overflow:auto;border:1px solid #33354a;border-radius:12px;padding:8px 14px;margin-top:6px}
 .modalfoot{display:flex;gap:12px;margin-top:22px}.modalfoot button{flex:1;padding:15px;font-size:16px}
 .modalfoot .cancel{background:#2c3542;color:#e8e0c8;box-shadow:none}
+.itemrow{display:flex;gap:8px;align-items:center;background:#14161f;border:1px solid #33354a;border-radius:12px;padding:8px 12px;margin:8px 0}
+.itemrow input{margin:0;flex:1}.itemrow .nm{flex:1;font-weight:700}
+.addbtn{width:100%;padding:15px;font-size:16px;margin-top:4px}
 .xbtn{float:right;background:transparent;color:#a99f83;box-shadow:none;font-size:20px;padding:2px 8px}
 @media(max-width:820px){aside{position:fixed;left:0;top:0;z-index:20;transform:translateX(-100%);transition:.2s}aside.open{transform:none;box-shadow:0 0 40px #000}#menuBtn{display:block}main{padding:14px 12px 90px}.capsule{font-size:13px;padding:7px 12px}}
 </style></head><body>
@@ -141,8 +144,8 @@ function home(){
  :`<h3 style="margin-top:14px">📢 公會公告</h3><p class="muted">歡迎加入！會長可在下方發布公告。</p>`}
  <p class="muted">成員 ${approvedMembers().length} 人｜競拍中 ${open.length} 件｜待結算 ${S.auctions.filter(a=>a.status==='pending_settle').length} 件｜待繳交 ${S.auctions.filter(a=>a.delivery==='pending').length} 件｜庫存掉寶 ${S.drops.filter(d=>d.status==='inventory').length} 件</p></div>`;
  h+=`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="sectitle" style="flex:1">寶物分紅參與 <span class="muted">（共 ${S.auctions.filter(a=>a.status!=='closed').length} 件）</span></div>
- ${isCadre()?`<button class="alt" onclick="openModal()">開單</button><button class="alt" onclick="auctionFilter='open';go('auction')">快速</button><button class="alt" onclick="auctionFilter='inventory';go('auction')">道具</button>`
- :S.me?`<button class="alt" onclick="go('auction')">去競標</button><button class="alt" onclick="auctionFilter='inventory';go('auction')">道具</button>`
+ ${isCadre()?`<button class="alt" onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button><button class="alt" onclick="openItems()">道具</button>`
+ :S.me?`<button class="alt" onclick="go('auction')">去競標</button><button class="alt" onclick="openItems()">道具</button>`
  :`<button class="alt" onclick="go('login')">登入後競標</button>`}</div>`;
  h+=`<div class="subnav">${[['open','🎯 競拍中'],['pending_settle','🏆 待結算'],['delivery','📦 待繳交'],['inventory','🎒 目前庫存']].map(([k,n])=>`<button class="${auctionFilter===k?'on':''}" onclick="auctionFilter='${k}';go('auction')">${n}</button>`).join('')}</div>`;
  h+=`<div class="sectitle">正在競拍 <span class="muted">共 ${open.length} 件競拍中道具</span></div>`;
@@ -171,19 +174,19 @@ function auctionCard(a){
  ${isCadre()&&a.status==='open'?`<button class="alt small" onclick="act(()=>api('/api/auction/end',{id:'${a.id}'}))">停止出價（待結算）</button> <button class="alt small" onclick="if(confirm('直接結算分紅？'))act(()=>api('/api/auction/close',{id:'${a.id}'}))">立即結算</button>`:''}
  ${isCadre()&&a.status==='pending_settle'?`<button class="small" onclick="act(()=>api('/api/auction/close',{id:'${a.id}'}))">結算分紅</button>`:''}
  ${isCadre()&&a.delivery==='pending'?`<button class="small" onclick="act(()=>api('/api/auction/deliver',{id:'${a.id}'}))">標記已繳交給得標者</button>`:''}
- ${isAdmin()?`<button class="danger small" onclick="if(confirm('確定刪除這件競標？'))act(()=>api('/api/auction/delete',{id:'${a.id}'}))">刪除</button>`:''}
+ ${(a.status==='closed'?isAdmin():isCadre())?`<button class="danger small" onclick="if(confirm('確定刪除「${esc(a.item)}」？出價紀錄會一起刪除${a.status==='closed'?'，這件已結標分紅，刪除會影響歷史紀錄':''}，刪了不能復原。'))act(()=>api('/api/auction/delete',{id:'${a.id}'}))">刪除</button>`:''}
  </div>`;
 }
 function auction(){
  let h='<h2>競標大廳</h2><p class="muted">成員和幹部登入後都能出價；幹部可以開單、停止出價、結算。結算後得標者扣款，平均分紅，餘數入公會金庫，物品進入待繳交。</p>';
- if(isCadre())h+='<p><button onclick="openModal()">＋ 開單（創建拍賣清單）</button></p>';
+ if(isCadre())h+='<p class="row" style="max-width:560px"><button onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button><button class="alt" onclick="openItems()">道具</button></p>';
  const filters=[['open','競拍中'],['pending_settle','待結算'],['delivery','待繳交'],['inventory','目前庫存'],['closed','已結標']];
  h+='<div class="subnav">'+filters.map(([k,n])=>`<button class="${auctionFilter===k?'on':'alt'}" onclick="auctionFilter='${k}';render()">${n}</button>`).join('')+'</div>';
  if(auctionFilter==='inventory'){
    const stocked=S.auctions.filter(a=>a.status==='inventory');
    const inv=S.drops.filter(d=>d.status==='inventory');
    h+=stocked.map(auctionCard).join('');
-   h+=inv.length?inv.map(d=>`<div class="card"><b>${esc(d.item)}</b> <span class="tag">掉寶庫存</span><div class="muted">${esc(d.location||'')}｜${esc(d.foundByName||'')}｜${dt(d.at)}${d.note?'｜'+esc(d.note):''}</div></div>`).join(''):(stocked.length?'':'<div class="card">目前庫存沒有物品（開單時選「先入庫，之後再標」就會放在這裡）</div>');
+   h+=inv.length?inv.map(d=>`<div class="card"><b>${esc(d.item)}</b> <span class="tag">掉寶庫存</span><div class="muted">${esc(d.location||'')}｜${esc(d.foundByName||'')}｜${dt(d.at)}${d.note?'｜'+esc(d.note):''}</div>${isCadre()?`<button class="danger small" onclick="if(confirm('確定刪除庫存「${esc(d.item)}」？刪了不能復原。'))act(()=>api('/api/drop/delete',{id:'${d.id}'}))">刪除</button>`:''}</div>`).join(''):(stocked.length?'':'<div class="card">目前庫存沒有物品（開單時選「先入庫，之後再標」就會放在這裡）</div>');
  }else{
    const list=S.auctions.filter(a=>auctionFilter==='delivery'?a.delivery==='pending':a.status===auctionFilter);
    h+=list.length?list.map(auctionCard).join(''):'<div class="card">這個分頁目前沒有物品</div>';
@@ -400,7 +403,7 @@ let M=null;
 function openModal(id){
  const a=id?S.auctions.find(x=>x.id===id):null;
  M={id:id||null,currency:a?a.currency:'天幣',mode:a?(a.mode||'bid'):'bid',timing:a&&a.status==='inventory'?'now':'now',location:a?(a.location||'holder'):'holder'};
- const items=[...new Set(S.itemPrices.map(p=>p.item))];
+ const items=[...new Set([...(S.items||[]).map(i=>i.name),...S.itemPrices.map(p=>p.item)])];
  $('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button>
  <h2>創建拍賣清單</h2><div class="sub">請填寫詳細寶物資訊</div>
  <label>寶物名稱</label>
@@ -447,6 +450,46 @@ async function submitModal(){
  try{await api('/api/auction/save',body);closeModal();
   auctionFilter=body.timing==='stock'?'inventory':'open';tab='auction';await load();
   alert(body.timing==='stock'?'已入庫，之後可在「目前庫存」開標':'開單完成');}
+ catch(e){alert(e.message);}
+}
+function openItems(){
+ const list=S.items||[];
+ $('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button>
+ <h2>管理道具</h2><div class="sub">新增、改名、刪除</div>
+ ${isCadre()?`<input id="it_name" placeholder="輸入新道具名稱" onkeydown="if(event.key==='Enter')addItem()">
+ <button class="addbtn" onclick="addItem()">＋ 新增</button>`
+ :'<p class="muted" style="text-align:center">只有幹部和會長可以新增、改名、刪除道具，下面是已建立的道具。</p>'}
+ <p class="muted" style="margin:18px 0 4px">已建立的道具 <span style="float:right">${list.length} 項</span></p>
+ ${list.length?list.map(i=>`<div class="itemrow">${isCadre()
+   ?`<input id="it_${i.id}" value="${esc(i.name)}">
+     <button class="alt small" onclick="act(async()=>{await api('/api/item/save',{id:'${i.id}',name:$('#it_${i.id}').value});openItems();})">改名</button>
+     <button class="danger small" onclick="if(confirm('確定刪除道具「${esc(i.name)}」？'))act(async()=>{await api('/api/item/save',{id:'${i.id}',delete:true});openItems();})">刪除</button>`
+   :`<span class="nm">🎁 ${esc(i.name)}</span>`}</div>`).join('')
+ :'<div class="empty">還沒有任何項目</div>'}
+ <div class="modalfoot"><button class="cancel" onclick="closeModal()">關閉</button></div>`;
+ $('#modalOverlay').classList.add('open');
+}
+async function addItem(){
+ const name=$('#it_name').value.trim();
+ if(!name){alert('請輸入新道具名稱');return;}
+ try{await api('/api/item/save',{name});await load();openItems();}
+ catch(e){alert(e.message);}
+}
+function openQuick(){
+ const list=S.myOrders||[];
+ $('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button>
+ <h2>快速開單</h2><div class="sub">點「送出」即重送一模一樣的開單請求</div>
+ ${list.length?list.map(t=>`<div class="itemrow"><span class="nm">${esc(t.item)}<br>
+   <span class="muted">${t.mode==='fixed'?'固定金額':'競標模式'}｜${t.startPrice} ${t.currency}${t.timing==='stock'?'｜先入庫':'｜馬上標'}｜${dt(t.createdAt)}</span></span>
+   <button class="small" onclick="quickSend('${t.id}')">送出</button></div>`).join('')
+ :`<div style="text-align:center;padding:26px 6px"><div style="font-size:44px">📋</div>
+   <p class="muted">還沒有開單紀錄，先用「開單」建立第一筆，之後就能在這裡一鍵重送。</p></div>`}
+ <div class="modalfoot"><button class="cancel" onclick="closeModal()">關閉</button></div>`;
+ $('#modalOverlay').classList.add('open');
+}
+async function quickSend(id){
+ try{const d=await api('/api/auction/quick',{id});closeModal();
+  auctionFilter=d.stock?'inventory':'open';tab='auction';await load();alert('快速開單完成');}
  catch(e){alert(e.message);}
 }
 function toggleBell(){
