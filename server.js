@@ -1,4 +1,4 @@
-// 沒有坎可以過 公會帳務網站（原創設計，無外部套件，Node.js 內建功能）
+// 沒有坎可以過 血盟帳務網站（原創設計，無外部套件，Node.js 內建功能）
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -64,7 +64,7 @@ function setCurrent(a, base, currency, amount) {
   a.currentPriceYuan = a.rate > 0 ? round2(base / a.rate) : 0;
   if (currency) { a.currency = currency; a.currentPrice = amount; }
 }
-// 舊競標相容：只有單一幣別價格時，用公會匯率補出另一幣別
+// 舊競標相容：只有單一幣別價格時，用血盟匯率補出另一幣別
 function normalizeAuctionPrices(a, guildRate) {
   a.currency = CUR.includes(a.currency) ? a.currency : '天幣';
   a.startPrice = Number(a.startPrice) || 0;
@@ -205,7 +205,7 @@ function checkPw(user, pw) {
 }
 function log(text, actor) { db.history.unshift({ id: id(), at: now(), text, actor: actor || '' }); db.history = db.history.slice(0, 1000); }
 function userById(uid) { return db.users.find(u => u.id === uid); }
-function nameOf(uid) { const u = userById(uid); return u ? u.gameName : (uid === 'vault' ? '公會金庫' : '未知成員'); }
+function nameOf(uid) { const u = userById(uid); return u ? u.gameName : (uid === 'vault' ? '血盟金庫' : '未知成員'); }
 function addLedger(memberId, currency, amount, type, note) {
   db.ledger.unshift({ id: id(), at: now(), memberId, currency, amount, type, note: note || '' });
 }
@@ -215,7 +215,7 @@ function adjust(memberId, currency, amount) {
 }
 const posInt = v => { const n = Math.floor(Number(v)); return n > 0 ? n : 0; };
 
-// 結標：得標者扣款，平均分紅，餘數進公會金庫，得標物品進入待繳交
+// 結標：得標者扣款，平均分紅，餘數進血盟金庫，得標物品進入待繳交
 function settle(a) {
   if (a.status !== 'open' && a.status !== 'pending_settle') return;
   a.status = 'closed'; a.settledAt = now();
@@ -235,7 +235,7 @@ function settle(a) {
   const remainder = price - share * targets.length;
   targets.forEach(uid => { adjust(uid, cur, share); addLedger(uid, cur, share, '競標分紅', a.item); });
   if (remainder) { adjust('vault', cur, remainder); addLedger('vault', cur, remainder, '分紅餘數', a.item); }
-  log(`競標「${a.item}」結標：${nameOf(a.winnerId)} 以 ${price} ${cur} 得標，${targets.length} 人各分 ${share} ${cur}，餘數 ${remainder} ${cur} 入公會金庫。`);
+  log(`競標「${a.item}」結標：${nameOf(a.winnerId)} 以 ${price} ${cur} 得標，${targets.length} 人各分 ${share} ${cur}，餘數 ${remainder} ${cur} 入血盟金庫。`);
 }
 function autoClose() {
   const prev = db;
@@ -335,7 +335,7 @@ function publicState(me, guild) {
     daysLeft: guildDaysLeft(db), guildStatus: guildStatus(db),
     hasAdmin: db.users.some(u => u.role === 'admin'),
     me: me ? { id: me.id, gameName: me.gameName, username: me.username, role: me.role, balance: me.balance } : null,
-    // 審核管理／公會管理資料只有最高管理員看得到：非管理員只拿到自己的餘額、帳目與出席
+    // 審核管理／血盟管理資料只有最高管理員看得到：非管理員只拿到自己的餘額、帳目與出席
     members: db.users.filter(u => u.status === 'approved' || canSee(me, 'review') || canSee(me, 'members') || canSee(me, 'permissions'))
       .map(u => ({ id: u.id, gameName: u.gameName, username: (canSee(me, 'members') || canSee(me, 'permissions') || canSee(me, 'review')) ? u.username : undefined, role: u.role, status: u.status, balance: (canSee(me, 'memberAccounts') || u.id === me.id) ? u.balance : undefined, createdAt: u.createdAt })),
     auctions: db.auctions.map(a => ({ ...a, createdByName: a.createdBy ? nameOf(a.createdBy) : '', highestBidderName: a.highestBidderId ? nameOf(a.highestBidderId) : null, winnerName: a.winnerId ? nameOf(a.winnerId) : null, bids: a.bids.map(b => ({ ...b, name: nameOf(b.userId) })) })),
@@ -696,7 +696,7 @@ const server = http.createServer(async (req, res) => {
       const location = ['warehouse', 'holder', 'given'].includes(b.location) ? b.location : 'holder';
       const locationName = location === 'given' ? String(b.locationName || '').slice(0, 30) : '';
       if (location === 'given' && !locationName) return err(res, '請填道具給了誰');
-      // 雙幣價格：兩個都填用兩者算換算率；只填一個用公會預設匯率換算
+      // 雙幣價格：兩個都填用兩者算換算率；只填一個用血盟預設匯率換算
       let priceTian = Math.max(0, Number(b.priceTian ?? b.startPriceTian) || 0);
       let priceYuan = Math.max(0, Number(b.priceYuan ?? b.startPriceYuan) || 0);
       if (!priceTian && !priceYuan && Number(b.startPrice) > 0) {
@@ -908,7 +908,7 @@ const server = http.createServer(async (req, res) => {
       } else {
         if (!b.item) return err(res, '請填掉寶物品名稱');
         db.drops.unshift({ id: id(), item: String(b.item).slice(0, 60), location: b.location || '', foundById: b.foundById || me.id, at: b.at || now(), note: b.note || '', status: 'inventory', createdBy: me.id });
-        log(`${me.gameName} 記錄掉寶「${b.item}」${b.location ? '（' + b.location + '）' : ''}，放入公會庫存。`, me.gameName);
+        log(`${me.gameName} 記錄掉寶「${b.item}」${b.location ? '（' + b.location + '）' : ''}，放入血盟庫存。`, me.gameName);
       }
       save(); return send(res, 200, { ok: true });
     }
@@ -980,7 +980,7 @@ const server = http.createServer(async (req, res) => {
         if (!(r > 0)) return err(res, '匯率要填大於 0 的數字（1 元寶換多少天幣）');
         db.exchangeRate = r;
       }
-      log('會長更新公會資料。', me.gameName); save(); return send(res, 200, { ok: true });
+      log('會長更新血盟資料。', me.gameName); save(); return send(res, 200, { ok: true });
     }
     if (p === '/api/announcement/save') {
       if (!b.title) return err(res, '請填公告標題');
@@ -1019,7 +1019,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/attendance/delete') {
       db.attendance = db.attendance.filter(x => x.id !== b.id); save(); return send(res, 200, { ok: true });
     }
-    // 基金分配：公會金庫平均分配給指定成員
+    // 基金分配：血盟金庫平均分配給指定成員
     if (p === '/api/fund/distribute') {
       if (featureOff(res, 'fund')) return;
       const total = posInt(b.total);
@@ -1027,7 +1027,7 @@ const server = http.createServer(async (req, res) => {
       let targets = (Array.isArray(b.memberIds) && b.memberIds.length ? b.memberIds : db.users.filter(u => u.status === 'approved').map(u => u.id))
         .filter(uid => userById(uid) && userById(uid).status === 'approved');
       if (!targets.length) return err(res, '沒有可分配的成員');
-      if (db.vault[b.currency] < total) return err(res, `公會金庫不足，只有 ${db.vault[b.currency]} ${b.currency}`);
+      if (db.vault[b.currency] < total) return err(res, `血盟金庫不足，只有 ${db.vault[b.currency]} ${b.currency}`);
       const share = Math.floor(total / targets.length);
       if (!share) return err(res, '分配總額太少，每人分不到 1');
       const used = share * targets.length;
@@ -1069,4 +1069,4 @@ const server = http.createServer(async (req, res) => {
   } catch (e) { console.error(e); return err(res, '伺服器錯誤，請稍後再試'); }
 });
 process.on('SIGTERM', async () => { clearTimeout(saveTimer); if (DATABASE_URL) await writeToDb(); process.exit(0); });
-initStorage().then(() => server.listen(PORT, () => console.log(`公會網站已啟動，連接埠 ${PORT}`)));
+initStorage().then(() => server.listen(PORT, () => console.log(`血盟網站已啟動，連接埠 ${PORT}`)));
