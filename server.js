@@ -22,7 +22,8 @@ function defaultGuild(name, leader, gid) {
     vault: { '天幣': 0, '元寶': 0 },
     users: [], auctions: [], ledger: [], history: [], announcements: [],
     requests: [], listings: [], itemPrices: [], drops: [], attendance: [], items: [], orderTemplates: [], bosses: [],
-    features: Object.fromEntries(FEATURES.map(f => [f, true]))
+    features: Object.fromEntries(FEATURES.map(f => [f, true])),
+    expiresAt: null, suspended: false
   };
 }
 const mainGuild = () => root.guilds.find(g => g.id === 'main') || root.guilds[0];
@@ -32,6 +33,12 @@ function normalizeGuild(g) {
   const d = defaultGuild(g.guild && g.guild.name, g.guild && g.guild.leader, g.id);
   for (const k of Object.keys(d)) if (g[k] === undefined) g[k] = d[k];
   g.guild = { ...d.guild, ...g.guild };
+  if (g.id === 'main') { g.expiresAt = null; g.suspended = false; }
+  else {
+    if (!g.expiresAt) g.expiresAt = new Date(Date.now() + 7 * 864e5).toISOString();
+    if (g.expiresAt && isNaN(Date.parse(g.expiresAt))) g.expiresAt = null;
+    g.suspended = !!g.suspended;
+  }
   CUR.forEach(c => { if (typeof g.vault[c] !== 'number') g.vault[c] = 0; });
   g.features = { ...d.features, ...(g.features || {}) };
   g.users.forEach(u => { u.balance = u.balance || {}; CUR.forEach(c => { if (typeof u.balance[c] !== 'number') u.balance[c] = 0; }); });
@@ -141,6 +148,19 @@ function dropSessions(guildId, userId) {
 }
 const isAdmin = u => u && u.role === 'admin';
 const isCadre = u => u && (u.role === 'admin' || u.role === 'cadre');
+const EXPIRED_MSG = '此血盟已到期停用，請聯絡坎離續費（一個月 300 元）';
+const guildExpired = g => !!g && g.id !== 'main' && (!!g.suspended || (!!g.expiresAt && Date.parse(g.expiresAt) <= Date.now()));
+const guildDaysLeft = g => (!g || g.id === 'main' || !g.expiresAt) ? null : Math.ceil((Date.parse(g.expiresAt) - Date.now()) / 864e5);
+const guildStatus = g => g.id === 'main' ? '永不到期' : guildExpired(g) ? '已停用' : (guildDaysLeft(g) !== null && guildDaysLeft(g) <= 3 ? '即將到期' : '正常');
+const isSuperAdmin = (guild, user) => !!guild && guild.id === 'main' && isAdmin(user);
+function guildSummary(g) {
+  const admin = g.users.find(u => u.role === 'admin');
+  return { id: g.id, name: g.guild.name, leader: admin ? admin.gameName : g.guild.leader,
+    memberCount: g.users.filter(u => u.status === 'approved').length,
+    pendingCount: g.users.filter(u => u.status === 'pending').length,
+    expiresAt: g.id === 'main' ? null : g.expiresAt, suspended: !!g.suspended,
+    daysLeft: guildDaysLeft(g), status: guildStatus(g), isMain: g.id === 'main' };
+}
 
 // 道具走勢：依已結標競標與已售出掛賣，整理每件物品的成交價格變化
 function priceTrend() {
@@ -164,10 +184,12 @@ function priceTrend() {
 
 function publicState(me, guild) {
   autoClose();
+  if (me && guild && guildExpired(guild) && !isSuperAdmin(guild, me)) { me = null; guild = null; publicState.notice = EXPIRED_MSG; }
+  else publicState.notice = null;
   const guilds = root.guilds.map(g => ({ id: g.id, name: g.guild.name, leader: g.guild.leader, game: g.guild.game, hasAdmin: g.users.some(u => u.role === 'admin') }));
   if (!me || !guild) {
     const m = mainGuild();
-    return { guild: m.guild, guildId: m.id, guilds, vault: { '天幣': 0, '元寶': 0 }, currencies: CUR,
+    return { guild: m.guild, guildId: m.id, guilds, notice: publicState.notice || null, vault: { '天幣': 0, '元寶': 0 }, currencies: CUR,
       features: Object.fromEntries(FEATURES.map(f => [f, true])),
       hasAdmin: m.users.some(u => u.role === 'admin'), me: null, members: [], auctions: [], ledger: [],
       history: [], announcements: [], requests: [], listings: [], itemPrices: [], items: [], bosses: [],
@@ -175,8 +197,12 @@ function publicState(me, guild) {
   }
   db = guild;
   const logged = true, admin = isAdmin(me), cadre = isCadre(me);
+  const superAdmin = isSuperAdmin(db, me);
   return {
     guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features,
+    expiresAt: db.id === 'main' ? null : db.expiresAt, suspended: !!db.suspended,
+    daysLeft: guildDaysLeft(db), guildStatus: guildStatus(db), isSuperAdmin: superAdmin,
+    superGuilds: superAdmin ? root.guilds.map(guildSummary) : [],
     hasAdmin: db.users.some(u => u.role === 'admin'),
     me: me ? { id: me.id, gameName: me.gameName, username: me.username, role: me.role, balance: me.balance } : null,
     members: db.users.filter(u => u.status === 'approved' || admin)
@@ -246,6 +272,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/register') {
       const g = b.guildId ? guildById(b.guildId) : mainGuild();
       if (!g) return err(res, '找不到這個血盟，請重新選擇');
+      if (guildExpired(g)) return err(res, EXPIRED_MSG);
       db = g;
       if (!b.gameName || !b.username || !b.password || b.password.length < 6) return err(res, '請填遊戲名稱、帳號，密碼至少 6 個字');
       if (db.users.some(u => u.username === b.username)) return err(res, '這個帳號在這個血盟已被使用');
@@ -261,11 +288,12 @@ const server = http.createServer(async (req, res) => {
       if (!gameName || !b.username || !b.password || b.password.length < 6) return err(res, '請填會長遊戲名稱、帳號，密碼至少 6 個字');
       if (root.guilds.some(g => g.guild.name === name)) return err(res, '這個血盟名稱已被使用，請換一個');
       const g = defaultGuild(name, gameName);
+      g.expiresAt = new Date(Date.now() + 7 * 864e5).toISOString(); // 免費試用 7 天
       const u = { id: id(), gameName, username: b.username, role: 'admin', status: 'approved', balance: { '天幣': 0, '元寶': 0 }, createdAt: now() };
       setPw(u, b.password); g.users.push(u);
       root.guilds.push(g); db = g;
-      log(`血盟「${name}」建立，會長 ${gameName} 是最高管理員。`, gameName);
-      return makeSession(res, g, u, { message: `血盟「${name}」建立完成，你是會長／最高管理員。` });
+      log(`血盟「${name}」建立，會長 ${gameName} 是最高管理員，免費試用 7 天（到期日 ${g.expiresAt.slice(0, 10)}）。`, gameName);
+      return makeSession(res, g, u, { message: `血盟「${name}」建立完成，你是會長／最高管理員。免費試用 7 天，到期後一個月 300 元，請聯絡坎離續費。` });
     }
     if (p === '/api/login') {
       const g = b.guildId ? guildById(b.guildId) : mainGuild();
@@ -275,6 +303,7 @@ const server = http.createServer(async (req, res) => {
       if (!u || !checkPw(u, b.password || '')) return err(res, '帳號或密碼錯誤（請確認血盟選對了）');
       if (u.status === 'pending') return err(res, '帳號待會長審核，通過後才能登入');
       if (u.status !== 'approved') return err(res, '帳號已被停用，請找會長');
+      if (guildExpired(g) && !isSuperAdmin(g, u)) return err(res, EXPIRED_MSG);
       return makeSession(res, g, u);
     }
     if (p === '/api/logout') {
@@ -285,6 +314,37 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (!me) return err(res, '請先登入');
+    // 已登入但血盟到期／被停用：除登出外全部擋下（總管理員在主血盟，不受影響）
+    if (guildExpired(db) && !isSuperAdmin(db, me)) return err(res, EXPIRED_MSG);
+
+    // ---- 總管理後台（只有主血盟最高管理員）----
+    if (p === '/api/super/guild-action') {
+      if (!isSuperAdmin(db, me)) return err(res, '只有總管理員（主血盟最高管理員）可以使用總管理後台');
+      const g = guildById(b.guildId);
+      if (!g) return err(res, '找不到這個血盟');
+      if (g.id === 'main') return err(res, '主血盟「沒有坎可以過」永不到期，不需要操作');
+      const DAY = 864e5;
+      let actionText = '';
+      if (b.action === 'extend30' || b.action === 'extend90') {
+        const days = b.action === 'extend30' ? 30 : 90;
+        const base = g.expiresAt && Date.parse(g.expiresAt) > Date.now() ? Date.parse(g.expiresAt) : Date.now();
+        g.expiresAt = new Date(base + days * DAY).toISOString();
+        g.suspended = false;
+        actionText = `延長 ${days} 天，到期日 ${g.expiresAt.slice(0, 10)}`;
+      } else if (b.action === 'suspend') {
+        g.suspended = true;
+        actionText = '立即停用';
+      } else if (b.action === 'activate') {
+        g.suspended = false;
+        if (!g.expiresAt || Date.parse(g.expiresAt) < Date.now() + 30 * DAY) g.expiresAt = new Date(Date.now() + 30 * DAY).toISOString();
+        actionText = `啟用，到期日 ${g.expiresAt.slice(0, 10)}`;
+      } else return err(res, '未知操作');
+      const prev = db;
+      db = g; log(`總管理員${actionText}（血盟「${g.guild.name}」）。`, me.gameName);
+      db = prev; log(`總管理員對血盟「${g.guild.name}」${actionText}。`, me.gameName);
+      save();
+      return send(res, 200, { ok: true, guild: guildSummary(g), message: `「${g.guild.name}」已${actionText}` });
+    }
 
     // ---- 個人功能 ----
     // 轉帳：成員之間天幣／元寶
