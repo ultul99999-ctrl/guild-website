@@ -6,7 +6,6 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
-const SETUP_CODE = process.env.SETUP_CODE || '';
 const CUR = ['天幣', '元寶'];
 const FEATURES = ['transfer', 'withdraw', 'deposit', 'market', 'trend', 'attendance', 'pricing', 'drops', 'fund'];
 const id = () => crypto.randomUUID();
@@ -24,22 +23,25 @@ function defaultGuild(name, leader, gid) {
     requests: [], listings: [], itemPrices: [], drops: [], attendance: [], items: [], orderTemplates: [], bosses: [],
     features: Object.fromEntries(FEATURES.map(f => [f, true])),
     exchangeRate: 100, // 預設匯率：1 元寶 = 100 天幣
-    expiresAt: null, suspended: false
+    createdAt: now(), expiresAt: null, suspended: false
   };
 }
-const mainGuild = () => root.guilds.find(g => g.id === 'main') || root.guilds[0];
+// 第一個建立的血盟（最早建立；舊資料主血盟視為最早）擁有總管理權限
+const firstGuild = () => root.guilds.slice().sort((a, b) =>
+  (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0) ||
+  root.guilds.indexOf(a) - root.guilds.indexOf(b))[0] || null;
+const mainGuild = firstGuild;
+const isFirstGuild = g => !!g && !!firstGuild() && g.id === firstGuild().id;
 const guildById = gid => root.guilds.find(g => g.id === gid) || null;
 // 相容舊 data.json：缺的欄位補預設，不動既有帳號資料
 function normalizeGuild(g) {
   const d = defaultGuild(g.guild && g.guild.name, g.guild && g.guild.leader, g.id);
   for (const k of Object.keys(d)) if (g[k] === undefined) g[k] = d[k];
   g.guild = { ...d.guild, ...g.guild };
-  if (g.id === 'main') { g.expiresAt = null; g.suspended = false; }
-  else {
-    if (!g.expiresAt) g.expiresAt = new Date(Date.now() + 7 * 864e5).toISOString();
-    if (g.expiresAt && isNaN(Date.parse(g.expiresAt))) g.expiresAt = null;
-    g.suspended = !!g.suspended;
-  }
+  if (!g.createdAt || isNaN(Date.parse(g.createdAt))) g.createdAt = now();
+  if (!g.expiresAt) g.expiresAt = new Date(Date.now() + 7 * 864e5).toISOString();
+  if (g.expiresAt && isNaN(Date.parse(g.expiresAt))) g.expiresAt = null;
+  g.suspended = !!g.suspended;
   if (!(Number(g.exchangeRate) > 0)) g.exchangeRate = 100;
   CUR.forEach(c => { if (typeof g.vault[c] !== 'number') g.vault[c] = 0; });
   g.features = { ...d.features, ...(g.features || {}) };
@@ -90,10 +92,17 @@ function load() {
       root = { guilds: [g], sessions: sessions || {} };
       Object.values(root.sessions).forEach(sess => { if (!sess.guildId) sess.guildId = 'main'; });
     }
-  } catch { root = { guilds: [defaultGuild('沒有坎可以過', '坎離', 'main')], sessions: {} }; }
-  if (!root.guilds.length) root.guilds.push(defaultGuild('沒有坎可以過', '坎離', 'main'));
+  } catch { root = { guilds: [], sessions: {} }; } // 全新安裝不預設血盟，第一個建立血盟的人就是該血盟管理員
   const seen = new Set();
-  root.guilds.forEach(g => { if (!g.id || seen.has(g.id)) g.id = id(); seen.add(g.id); normalizeGuild(g); });
+  root.guilds.forEach((g, i) => {
+    if (!g.id || seen.has(g.id)) g.id = id(); seen.add(g.id);
+    // 舊資料沒有建立時間：主血盟視為最早建立，其餘照原順序，總管理權限不變
+    if (!g.createdAt || isNaN(Date.parse(g.createdAt)))
+      g.createdAt = new Date((g.id === 'main' ? 0 : i + 1) * 1000).toISOString();
+    normalizeGuild(g);
+  });
+  const fg = firstGuild();
+  if (fg) { fg.expiresAt = null; fg.suspended = false; } // 第一個建立的血盟永不到期
   if (!root.sessions || typeof root.sessions !== 'object') root.sessions = {};
   db = mainGuild();
   save();
@@ -170,7 +179,8 @@ function currentSession(req) {
   const s = root.sessions[key];
   if (!s) return null;
   if (s.expires < Date.now()) { delete root.sessions[key]; save(); return null; }
-  const g = guildById(s.guildId) || mainGuild();
+  const g = guildById(s.guildId);
+  if (!g) return null;
   const u = g.users.find(x => x.id === s.userId);
   return u && u.status === 'approved' ? { guild: g, user: u } : null;
 }
@@ -186,17 +196,17 @@ function dropSessions(guildId, userId) {
 const isAdmin = u => u && u.role === 'admin';
 const isCadre = u => u && (u.role === 'admin' || u.role === 'cadre');
 const EXPIRED_MSG = '此血盟已到期停用，請聯絡坎離延長使用期限。目前免費使用，正式收費時會提前公告。';
-const guildExpired = g => !!g && g.id !== 'main' && (!!g.suspended || (!!g.expiresAt && Date.parse(g.expiresAt) <= Date.now()));
-const guildDaysLeft = g => (!g || g.id === 'main' || !g.expiresAt) ? null : Math.ceil((Date.parse(g.expiresAt) - Date.now()) / 864e5);
-const guildStatus = g => g.id === 'main' ? '永不到期' : guildExpired(g) ? '已停用' : (guildDaysLeft(g) !== null && guildDaysLeft(g) <= 3 ? '即將到期' : '正常');
-const isSuperAdmin = (guild, user) => !!guild && guild.id === 'main' && isAdmin(user);
+const guildExpired = g => !!g && !isFirstGuild(g) && (!!g.suspended || (!!g.expiresAt && Date.parse(g.expiresAt) <= Date.now()));
+const guildDaysLeft = g => (!g || isFirstGuild(g) || !g.expiresAt) ? null : Math.ceil((Date.parse(g.expiresAt) - Date.now()) / 864e5);
+const guildStatus = g => isFirstGuild(g) ? '永不到期' : guildExpired(g) ? '已停用' : (guildDaysLeft(g) !== null && guildDaysLeft(g) <= 3 ? '即將到期' : '正常');
+const isSuperAdmin = (guild, user) => isFirstGuild(guild) && isAdmin(user);
 function guildSummary(g) {
   const admin = g.users.find(u => u.role === 'admin');
   return { id: g.id, name: g.guild.name, leader: admin ? admin.gameName : g.guild.leader,
     memberCount: g.users.filter(u => u.status === 'approved').length,
     pendingCount: g.users.filter(u => u.status === 'pending').length,
-    expiresAt: g.id === 'main' ? null : g.expiresAt, suspended: !!g.suspended,
-    daysLeft: guildDaysLeft(g), status: guildStatus(g), isMain: g.id === 'main' };
+    expiresAt: isFirstGuild(g) ? null : g.expiresAt, suspended: !!g.suspended,
+    daysLeft: guildDaysLeft(g), status: guildStatus(g), isMain: isFirstGuild(g), createdAt: g.createdAt };
 }
 
 // 道具走勢：依已結標競標與已售出掛賣，整理每件物品的成交價格變化
@@ -226,9 +236,9 @@ function publicState(me, guild) {
   const guilds = root.guilds.map(g => ({ id: g.id, name: g.guild.name, leader: g.guild.leader, game: g.guild.game, hasAdmin: g.users.some(u => u.role === 'admin') }));
   if (!me || !guild) {
     const m = mainGuild();
-    return { guild: m.guild, guildId: m.id, guilds, exchangeRate: m.exchangeRate || 100, notice: publicState.notice || null, vault: { '天幣': 0, '元寶': 0 }, currencies: CUR,
+    return { guild: m ? m.guild : { name: '火焰分寶', leader: '', game: '天堂經典服' }, guildId: m ? m.id : null, guilds, exchangeRate: m ? (m.exchangeRate || 100) : 100, notice: publicState.notice || null, vault: { '天幣': 0, '元寶': 0 }, currencies: CUR,
       features: Object.fromEntries(FEATURES.map(f => [f, true])),
-      hasAdmin: m.users.some(u => u.role === 'admin'), me: null, members: [], auctions: [], ledger: [],
+      hasAdmin: false, me: null, members: [], auctions: [], ledger: [],
       history: [], announcements: [], requests: [], listings: [], itemPrices: [], items: [], bosses: [],
       myOrders: [], drops: [], attendance: [], trend: [] };
   }
@@ -237,7 +247,7 @@ function publicState(me, guild) {
   const superAdmin = isSuperAdmin(db, me);
   return {
     guild: db.guild, guildId: db.id, guilds, vault: db.vault, currencies: CUR, features: db.features, exchangeRate: db.exchangeRate || 100,
-    expiresAt: db.id === 'main' ? null : db.expiresAt, suspended: !!db.suspended,
+    expiresAt: isFirstGuild(db) ? null : db.expiresAt, suspended: !!db.suspended,
     daysLeft: guildDaysLeft(db), guildStatus: guildStatus(db), isSuperAdmin: superAdmin,
     superGuilds: superAdmin ? root.guilds.map(guildSummary) : [],
     hasAdmin: db.users.some(u => u.role === 'admin'),
@@ -293,22 +303,9 @@ const server = http.createServer(async (req, res) => {
   sess = currentSession(req); me = sess ? sess.user : null; db = sess ? sess.guild : mainGuild();
 
   try {
-    if (p === '/api/setup-admin') {
-      db = mainGuild();
-      if (b.guildId && b.guildId !== db.id) return err(res, '其他血盟請用「建立血盟」創立，會長就是該血盟最高管理員');
-      if (db.users.some(u => u.role === 'admin')) return err(res, '管理員帳號已建立');
-      if (!SETUP_CODE) return err(res, '網站尚未設定管理員建立碼，請會長先在主機設定後再建立');
-      const given = Buffer.from(String(b.setupCode || ''));
-      const expected = Buffer.from(SETUP_CODE);
-      if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return err(res, '管理員建立碼錯誤，只有會長本人可以建立最高管理員');
-      if (!b.username || !b.password || b.password.length < 6) return err(res, '請填帳號，密碼至少 6 個字');
-      const u = { id: id(), gameName: b.gameName || '坎離', username: b.username, role: 'admin', status: 'approved', balance: { '天幣': 0, '元寶': 0 }, createdAt: now() };
-      setPw(u, b.password); db.users.push(u); log(`最高管理員 ${u.gameName} 建立帳號。`, u.gameName); save();
-      return send(res, 200, { ok: true });
-    }
     if (p === '/api/register') {
       const g = b.guildId ? guildById(b.guildId) : mainGuild();
-      if (!g) return err(res, '找不到這個血盟，請重新選擇');
+      if (!g) return err(res, root.guilds.length ? '找不到這個血盟，請重新選擇' : '目前還沒有任何血盟，請先點「建立血盟」建立你的血盟');
       if (guildExpired(g)) return err(res, EXPIRED_MSG);
       db = g;
       if (!b.gameName || !b.username || !b.password || b.password.length < 6) return err(res, '請填遊戲名稱、帳號，密碼至少 6 個字');
@@ -317,24 +314,28 @@ const server = http.createServer(async (req, res) => {
       setPw(u, b.password); db.users.push(u); log(`${u.gameName} 申請加入血盟，待審核。`, u.gameName); save();
       return send(res, 200, { ok: true, guildId: g.id, message: `申請已送出到「${g.guild.name}」，請等會長審核通過後再登入。` });
     }
-    // 建立血盟：任何人可創立自己的血盟空間，建立者是該血盟最高管理員（主血盟仍受建立碼保護）
+    // 建立血盟：任何人可創立自己的血盟空間，建立者是該血盟最高管理員
     if (p === '/api/guild/create') {
       const name = String(b.guildName || '').trim().slice(0, 30);
       const gameName = String(b.gameName || '').trim().slice(0, 30);
       if (!name) return err(res, '請填血盟名稱');
       if (!gameName || !b.username || !b.password || b.password.length < 6) return err(res, '請填會長遊戲名稱、帳號，密碼至少 6 個字');
       if (root.guilds.some(g => g.guild.name === name)) return err(res, '這個血盟名稱已被使用，請換一個');
+      const isFirst = root.guilds.length === 0;
       const g = defaultGuild(name, gameName);
-      g.expiresAt = new Date(Date.now() + 7 * 864e5).toISOString(); // 目前免費使用，使用期限 7 天
+      // 第一個建立的血盟永不到期，建立者同時是總管理員；之後的血盟先給 7 天
+      g.expiresAt = isFirst ? null : new Date(Date.now() + 7 * 864e5).toISOString();
       const u = { id: id(), gameName, username: b.username, role: 'admin', status: 'approved', balance: { '天幣': 0, '元寶': 0 }, createdAt: now() };
       setPw(u, b.password); g.users.push(u);
       root.guilds.push(g); db = g;
-      log(`血盟「${name}」建立，會長 ${gameName} 是最高管理員，目前免費使用，使用期限 7 天（到期日 ${g.expiresAt.slice(0, 10)}）。`, gameName);
-      return makeSession(res, g, u, { message: `血盟「${name}」建立完成，你是會長／最高管理員。目前免費使用，正式收費時會提前公告；使用期限先設定 7 天，到期前請聯絡坎離延長。` });
+      log(`血盟「${name}」建立，會長 ${gameName} 是最高管理員${isFirst ? '，也是總管理員（第一個建立的血盟）' : `，目前免費使用，使用期限 7 天（到期日 ${g.expiresAt.slice(0, 10)}）`}。`, gameName);
+      return makeSession(res, g, u, { message: isFirst
+        ? `血盟「${name}」建立完成，你是會長／最高管理員，也是總管理員（第一個建立的血盟），左邊選單有總管理後台。目前免費使用。`
+        : `血盟「${name}」建立完成，你是會長／最高管理員。目前免費使用，正式收費時會提前公告；使用期限先設定 7 天，到期前請聯絡坎離延長。` });
     }
     if (p === '/api/login') {
       const g = b.guildId ? guildById(b.guildId) : mainGuild();
-      if (!g) return err(res, '找不到這個血盟，請重新選擇');
+      if (!g) return err(res, root.guilds.length ? '找不到這個血盟，請重新選擇' : '目前還沒有任何血盟，請先點「建立血盟」建立你的血盟');
       db = g;
       const u = db.users.find(x => x.username === b.username);
       if (!u || !checkPw(u, b.password || '')) return err(res, '帳號或密碼錯誤（請確認血盟選對了）');
@@ -351,15 +352,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (!me) return err(res, '請先登入');
-    // 已登入但血盟到期／被停用：除登出外全部擋下（總管理員在主血盟，不受影響）
+    // 已登入但血盟到期／被停用：除登出外全部擋下（總管理員在第一個建立的血盟，不受影響）
     if (guildExpired(db) && !isSuperAdmin(db, me)) return err(res, EXPIRED_MSG);
 
-    // ---- 總管理後台（只有主血盟最高管理員）----
+    // ---- 總管理後台（只有第一個建立的血盟最高管理員）----
     if (p === '/api/super/guild-action') {
-      if (!isSuperAdmin(db, me)) return err(res, '只有總管理員（主血盟最高管理員）可以使用總管理後台');
+      if (!isSuperAdmin(db, me)) return err(res, '只有總管理員（第一個建立的血盟最高管理員）可以使用總管理後台');
       const g = guildById(b.guildId);
       if (!g) return err(res, '找不到這個血盟');
-      if (g.id === 'main') return err(res, '主血盟「沒有坎可以過」永不到期，不需要操作');
+      if (isFirstGuild(g)) return err(res, '第一個建立的血盟永不到期，不需要操作');
       const DAY = 864e5;
       let actionText = '';
       if (b.action === 'extend30' || b.action === 'extend90') {
