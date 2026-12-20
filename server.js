@@ -407,8 +407,14 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
     if (p === '/api/auction/delete') {
-      if (!isAdmin(me)) return err(res, '只有會長可以刪除競標');
-      db.auctions = db.auctions.filter(x => x.id !== b.id); save(); return send(res, 200, { ok: true });
+      const a = db.auctions.find(x => x.id === b.id);
+      if (!a) return err(res, '找不到這件競標，可能已被刪除');
+      const settled = a.status === 'closed';
+      if (settled && !isAdmin(me)) return err(res, '已結標分紅完成的競標只有會長可以刪除');
+      if (!settled && !isCadre(me)) return err(res, '只有幹部和會長可以刪除競標');
+      db.auctions = db.auctions.filter(x => x.id !== b.id);
+      log(`${me.gameName} 刪除競標「${a.item}」（狀態：${a.status}${a.delivery==='pending'?'／待繳交':''}，出價 ${a.bids.length} 筆一併刪除${settled?'，已結標分紅紀錄受影響':''}）。`, me.gameName);
+      save(); return send(res, 200, { ok: true });
     }
 
     // ---- 出席率（幹部／管理員記錄） ----
@@ -447,6 +453,13 @@ const server = http.createServer(async (req, res) => {
       save(); return send(res, 200, { ok: true });
     }
 
+    if (p === '/api/drop/delete') {
+      if (!isCadre(me)) return err(res, '只有幹部和會長可以刪除庫存');
+      const d = db.drops.find(x => x.id === b.id);
+      if (!d) return err(res, '找不到這件庫存');
+      db.drops = db.drops.filter(x => x.id !== b.id);
+      log(`${me.gameName} 刪除庫存「${d.item}」。`, me.gameName); save(); return send(res, 200, { ok: true });
+    }
     // ---- 以下只有最高管理員 ----
     if (!isAdmin(me)) return err(res, '只有最高管理員（會長）可以做這個操作');
 
@@ -536,9 +549,6 @@ const server = http.createServer(async (req, res) => {
       else db.itemPrices.unshift({ id: id(), item: String(b.item).slice(0, 60), currency: b.currency, price, note: b.note || '', updatedAt: now() });
       log(`會長設定「${b.item}」參考價 ${price} ${b.currency}。`, me.gameName); save();
       return send(res, 200, { ok: true });
-    }
-    if (p === '/api/drop/delete') {
-      db.drops = db.drops.filter(x => x.id !== b.id); save(); return send(res, 200, { ok: true });
     }
     if (p === '/api/attendance/delete') {
       db.attendance = db.attendance.filter(x => x.id !== b.id); save(); return send(res, 200, { ok: true });
