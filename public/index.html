@@ -8,7 +8,16 @@ aside{width:244px;flex:0 0 244px;background:linear-gradient(180deg,#141318,#0e0e
 .brand{font-size:22px;font-weight:800;background:linear-gradient(90deg,#ffe9a8,#e8b93c);-webkit-background-clip:text;background-clip:text;color:transparent}.brandsub{color:#a99f83;font-size:13px;margin:5px 0 16px}
 .navsec{color:#8a7f5c;font-size:12px;letter-spacing:3px;margin:18px 8px 7px}
 aside button{display:block;width:100%;text-align:left;background:transparent;color:#e8e0c8;padding:10px 12px;border-radius:10px;border:1px solid transparent}
-aside button:hover{background:#1e1c16}aside button.on{background:linear-gradient(90deg,#f5c542,#e0a81e);color:#161200;font-weight:700}
+aside button:hover{background:#1e1c16}aside button.on{background:linear-gradient(90deg,#14532d,#1b6b3a);color:#eafff1;font-weight:700;box-shadow:inset 3px 0 0 #4ade80}
+.brandwrap{display:flex;gap:11px;align-items:center;margin-bottom:6px}
+.badge{width:46px;height:46px;flex:0 0 46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:25px;background:radial-gradient(circle at 35% 30%,#7c5cff,#2a1b5e 70%);border:1px solid #6d5bd0;box-shadow:0 0 16px #7c5cff55,inset 0 1px 0 #ffffff44}
+.brandwrap .guildlab{color:#a99f83;font-size:12px;letter-spacing:4px}
+.navhead{display:flex!important;align-items:center;justify-content:space-between;color:#cfc7ae!important;font-size:15px;padding:11px 12px!important;margin-top:8px}
+.navhead .arrow{color:#8a7f5c;font-size:12px;transition:.2s}
+.navhead.closed .arrow{transform:rotate(-90deg)}
+.navitems{margin:2px 0 6px 6px}
+aside button .ic{display:inline-block;width:27px;text-align:center;margin-right:7px;font-size:16px;vertical-align:-1px}
+aside .navitems button{padding:9px 12px;font-size:15px}
 .content{flex:1;min-width:0}
 .topbar{position:sticky;top:0;z-index:6;background:rgba(10,10,12,.92);backdrop-filter:blur(8px);border-bottom:1px solid #2c2618;padding:12px 18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
 .topbar .spacer{flex:1}
@@ -61,7 +70,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 <div id="modalOverlay" class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBox"></div></div>
 <button id="bell" title="通知" onclick="toggleBell()">🔔</button><div id="bellPanel" class="card"></div>
 <script>
-let S=null,tab='home',auctionFilter='open';
+let S=null,tab='home',auctionFilter='open',navOpen={personal:true,items:true,review:true,manage:true};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const roleName=r=>({admin:'最高管理員',cadre:'幹部',member:'成員'})[r]||r;
@@ -74,32 +83,45 @@ async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'
 async function load(){S=await (await fetch('/api/state')).json();render();}
 async function act(fn){try{await fn();await load();}catch(e){alert(e.message);}}
 function nav(){
- const item=(k,n)=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${n}</button>`;
- let h=`<div class="brand">${esc(S.guild.name)}</div><div class="brandsub">${esc(S.guild.game)}｜會長：${esc(S.guild.leader)}</div>`;
- h+='<div class="navsec">公會大廳</div>'+item('home','公會大廳')+item('auction','競標大廳');
+ const item=(k,ic,n,sec)=>`<button class="${tab===k&&!sec?'on':''}" onclick="${sec?`goSec('${k}','${sec}')`:`go('${k}')`}"><span class="ic">${ic}</span>${n}</button>`;
+ const head=(key,n)=>`<button class="navhead ${navOpen[key]?'':'closed'}" onclick="navOpen.${key}=!navOpen.${key};nav()"><span>${n}</span><span class="arrow">▾</span></button>`;
+ const sec=(key,inner)=>head(key,{personal:'個人功能',items:'競標／物品',review:'審核管理',manage:'公會管理'}[key])+(navOpen[key]?`<div class="navitems">${inner}</div>`:'');
+ let h=`<div class="brandwrap"><div class="badge">💎</div><div><div class="guildlab">公會</div><div class="brand">${esc(S.guild.name)}</div></div></div><div class="brandsub">${esc(S.guild.game)}｜會長：${esc(S.guild.leader)}</div>`;
+ h+=item('home','🏛️','公會大廳')+item('auction','🎯','競標大廳');
  if(S.me){
-  h+='<div class="navsec">個人功能</div>';
-  if(feat('transfer'))h+=item('transfer','轉帳');
-  if(feat('withdraw'))h+=item('withdraw','申請領取分紅');
-  if(feat('market'))h+=item('market','個人掛賣區');
-  h+=item('account','個人帳戶');
-  if(feat('trend'))h+=item('trend','道具走勢');
-  h+=item('settings','設置');
-  if(feat('attendance'))h+=item('attendance','出席率');
-  if(feat('deposit'))h+=item('deposit','申請入帳');
-  h+='<div class="navsec">競標／物品</div>'+item('history','歷史紀錄');
-  if(feat('pricing'))h+=item('pricing','物品定價');
-  if(feat('drops'))h+=item('drops','掉寶追蹤');
-  if(isAdmin())h+='<div class="navsec">審核管理</div>'+item('review','領取／人員／入帳審核');
-  if(isCadre())h+='<div class="navsec">公會管理</div>'+item('manage','權限／基金／設置管理')+item('members','成員管理')+item('ledger','成員帳戶／帳務')+item('history','操作日誌');
-  h+='<div class="navsec">帳號</div>'+item('logout','登出');
+  let personal='';
+  if(feat('transfer'))personal+=item('transfer','💸','轉帳');
+  if(feat('withdraw'))personal+=item('withdraw','📩','申請領取分紅');
+  if(feat('market'))personal+=item('market','🪙','個人掛賣區');
+  personal+=item('account','💳','個人帳戶');
+  if(feat('trend'))personal+=item('trend','📈','道具走勢');
+  personal+=item('settings','⚙️','設置');
+  if(feat('attendance'))personal+=item('attendance','📊','出席率');
+  if(feat('deposit'))personal+=item('deposit','💰','申請入帳');
+  h+=sec('personal',personal);
+  let items=item('history','🕘','歷史紀錄');
+  if(feat('pricing'))items+=item('pricing','🏷️','物品定價');
+  if(feat('drops'))items+=item('drops','🎁','掉寶追蹤');
+  h+=sec('items',items);
+  if(isAdmin())h+=sec('review',item('review','✅','人員審核','sec-people')+item('review','🧾','領取審核','sec-req')+item('review','📥','入帳審核','sec-req'));
+  if(isCadre())h+=sec('manage',
+    (isAdmin()?item('members','🔐','權限管理'):'')
+    +(isAdmin()&&feat('fund')?item('manage','🏦','基金分配','sec-fund'):'')
+    +(isAdmin()?item('home','🛠️','公會設置','sec-guild'):'')
+    +item('members','👥','成員管理')
+    +item('ledger','👛','成員帳戶')
+    +item('history','📜','操作日誌')
+    +(isAdmin()?item('manage','🎛️','功能權限','sec-feat'):'')
+    +item('manage','📅','出席記錄','sec-att'));
+  h+='<div class="navsec">帳號</div>'+item('logout','🚪','登出');
  }else{
-  h+='<div class="navsec">帳號</div>'+item('login','登入／申請帳號')+item('members','成員名單');
+  h+='<div class="navsec">帳號</div>'+item('login','🔑','登入／申請帳號')+item('members','👥','成員名單');
  }
  $('#sidebar').innerHTML=h;
  $('#topinfo').innerHTML=(S.me?`<span class="capsule"><span>👤</span><span class="who">我的帳戶</span> 🪙天幣 <b>${S.me.balance['天幣']}</b><span class="dot">・</span>💎元寶 <b>${S.me.balance['元寶']}</b></span> `:`<span class="capsule"><span>👤</span><span class="who">尚未登入</span></span> `)
   +`<span class="capsule"><span>🏰</span><span class="who">公會金庫</span> 💎元寶 <b>${S.vault['元寶']}</b><span class="dot">・</span>🪙天幣 <b>${S.vault['天幣']}</b></span>`;
 }
+function goSec(k,id){tab=k;document.querySelector('#sidebar').classList.remove('open');render();const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
 function go(k){if(k==='logout'){act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;document.querySelector('#sidebar').classList.remove('open');render();}
 function render(){nav();({home,auction,market,account,members,ledger,review,manage,history,login,transfer:transferPage,withdraw:()=>requestPage('withdraw'),deposit:()=>requestPage('deposit'),trend:trendPage,settings:settingsPage,attendance:attendancePage,pricing:pricingPage,drops:dropsPage}[tab]||home)();}
 const curOptions=sel=>['天幣','元寶'].map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
@@ -125,7 +147,7 @@ function home(){
  h+=`<div class="subnav">${[['open','🎯 競拍中'],['pending_settle','🏆 待結算'],['delivery','📦 待繳交'],['inventory','🎒 目前庫存']].map(([k,n])=>`<button class="${auctionFilter===k?'on':''}" onclick="auctionFilter='${k}';go('auction')">${n}</button>`).join('')}</div>`;
  h+=`<div class="sectitle">正在競拍 <span class="muted">共 ${open.length} 件競拍中道具</span></div>`;
  h+=open.length?open.map(auctionCard).join(''):'<div class="empty">目前沒有競拍中的道具</div>';
- if(isAdmin())h+=`<div class="card"><h3>新增公告／編輯公會資料</h3>
+ if(isAdmin())h+=`<div class="card" id="sec-guild"><h3>新增公告／編輯公會資料</h3>
  <input id="an_t" placeholder="公告標題"><textarea id="an_b" placeholder="公告內容"></textarea>
  <button onclick="act(()=>api('/api/announcement/save',{title:$('#an_t').value,body:$('#an_b').value}))">發布公告</button>
  <div class="row"><input id="g_name" value="${esc(S.guild.name)}"><input id="g_leader" value="${esc(S.guild.leader)}"><input id="g_game" value="${esc(S.guild.game)}"></div>
@@ -253,10 +275,10 @@ function review(){
  const req=S.requests.filter(r=>r.status==='pending');
  const done=S.requests.filter(r=>r.status!=='pending');
  let h='<h2>審核管理</h2>';
- h+='<div class="card"><h3>人員審核（待審核申請）</h3>'+(pend.length?pend.map(m=>`<p>${esc(m.gameName)}（帳號 ${esc(m.username||'')}）
+ h+='<div class="card" id="sec-people"><h3>人員審核（待審核申請）</h3>'+(pend.length?pend.map(m=>`<p>${esc(m.gameName)}（帳號 ${esc(m.username||'')}）
  <button class="small" onclick="act(()=>api('/api/member/review',{id:'${m.id}',approve:true}))">通過</button>
  <button class="danger small" onclick="act(()=>api('/api/member/review',{id:'${m.id}',approve:false}))">拒絕</button></p>`).join(''):'<p class="muted">沒有待審核的成員申請</p>')+'</div>';
- h+='<div class="card"><h3>領取審核／入帳審核</h3>'+(req.length?req.map(r=>`<p>${esc(r.userName)} 申請${r.kind==='withdraw'?'領取分紅':'入帳'} ${r.amount} ${r.currency} <span class="muted">${dt(r.createdAt)} ${esc(r.note||'')}</span>
+ h+='<div class="card" id="sec-req"><h3>領取審核／入帳審核</h3>'+(req.length?req.map(r=>`<p>${esc(r.userName)} 申請${r.kind==='withdraw'?'領取分紅':'入帳'} ${r.amount} ${r.currency} <span class="muted">${dt(r.createdAt)} ${esc(r.note||'')}</span>
  <button class="small" onclick="act(()=>api('/api/request/review',{id:'${r.id}',approve:true}))">通過</button>
  <button class="danger small" onclick="act(()=>api('/api/request/review',{id:'${r.id}',approve:false}))">拒絕</button></p>`).join(''):'<p class="muted">沒有待審核的領取／入帳申請</p>')+'</div>';
  if(done.length)h+='<div class="card"><h3>已審核</h3>'+done.map(r=>`<p>${esc(r.userName)} ${r.kind==='withdraw'?'領取分紅':'入帳'} ${r.amount} ${r.currency} <span class="tag">${r.status==='approved'?'已通過':'已拒絕'}</span> <span class="muted">${dt(r.reviewedAt)}</span></p>`).join('')+'</div>';
@@ -268,7 +290,7 @@ function manage(){
  let h='<h2>公會管理</h2>';
  if(feat('attendance')){
    const today=new Date().toISOString().slice(0,10);
-   h+=`<div class="card"><h3>出席率記錄（幹部／會長）</h3><input id="at_date" type="date" value="${today}">
+   h+=`<div class="card" id="sec-att"><h3>出席率記錄（幹部／會長）</h3><input id="at_date" type="date" value="${today}">
    ${approvedMembers().map(m=>`<p><label><input type="checkbox" class="at_chk" value="${m.id}" checked> ${esc(m.gameName)} 出席</label></p>`).join('')}
    <button onclick="act(()=>api('/api/attendance/record',{date:$('#at_date').value,records:[...document.querySelectorAll('.at_chk')].map(c=>({userId:c.value,present:c.checked}))}))">儲存出席</button>`;
    const byUser={};S.attendance.forEach(a=>{(byUser[a.userName]=byUser[a.userName]||[]).push(a);});
@@ -291,7 +313,7 @@ function manage(){
  <input id="pr_note" placeholder="備註（可留空）">
  <button onclick="act(()=>api('/api/price/save',{item:$('#pr_item').value,currency:$('#pr_cur').value,price:$('#pr_price').value,note:$('#pr_note').value}))">儲存參考價</button>
  ${S.itemPrices.map(p=>`<p>${esc(p.item)}：${p.price} ${p.currency} ${esc(p.note||'')} <button class="danger small" onclick="act(()=>api('/api/price/save',{id:'${p.id}',delete:true}))">刪除</button></p>`).join('')}</div>`;
- if(isAdmin()&&feat('fund'))h+=`<div class="card"><h3>基金分配（金庫平均分給成員）</h3>
+ if(isAdmin()&&feat('fund'))h+=`<div class="card" id="sec-fund"><h3>基金分配（金庫平均分給成員）</h3>
  <p class="muted">金庫目前：天幣 ${S.vault['天幣']}｜元寶 ${S.vault['元寶']}。不勾選＝分給全部成員。</p>
  <div class="row"><select id="fd_cur">${curOptions()}</select><input id="fd_total" type="number" placeholder="分配總額"></div>
  <input id="fd_note" placeholder="備註（可留空）">
@@ -299,7 +321,7 @@ function manage(){
  <button onclick="act(async()=>{const ids=[...document.querySelectorAll('.fd_chk:checked')].map(c=>c.value);const d=await api('/api/fund/distribute',{currency:$('#fd_cur').value,total:$('#fd_total').value,note:$('#fd_note').value,memberIds:ids});alert('分配完成，每人 '+d.share+'，共 '+d.count+' 人');})">平均分配</button></div>`;
  if(isAdmin()){
    const names={transfer:'轉帳',withdraw:'申請領取分紅',deposit:'申請入帳',market:'個人掛賣區',trend:'道具走勢',attendance:'出席率',pricing:'物品定價',drops:'掉寶追蹤',fund:'基金分配'};
-   h+=`<div class="card"><h3>功能權限（開關）</h3>${Object.entries(names).map(([k,n])=>`<p><label><input type="checkbox" class="ft_chk" value="${k}" ${feat(k)?'checked':''}> ${n}</label></p>`).join('')}
+   h+=`<div class="card" id="sec-feat"><h3>功能權限（開關）</h3>${Object.entries(names).map(([k,n])=>`<p><label><input type="checkbox" class="ft_chk" value="${k}" ${feat(k)?'checked':''}> ${n}</label></p>`).join('')}
    <button onclick="act(()=>{const o={};document.querySelectorAll('.ft_chk').forEach(c=>o[c.value]=c.checked);return api('/api/features/save',o);})">儲存功能開關</button></div>`;
    h+='<div class="card"><h3>成員帳戶總覽</h3><table><tr><th>成員</th><th>職位</th><th>天幣</th><th>元寶</th></tr>'+
    S.members.map(m=>`<tr><td>${esc(m.gameName)}</td><td>${roleName(m.role)}</td><td>${m.balance?m.balance['天幣']:''}</td><td>${m.balance?m.balance['元寶']:''}</td></tr>`).join('')+'</table></div>';
