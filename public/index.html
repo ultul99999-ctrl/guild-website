@@ -58,7 +58,8 @@ function home(){
  if(!S.hasAdmin)h+=`<div class="card"><h2>第一次使用：建立最高管理員帳號</h2>
  <input id="a_game" value="坎離" placeholder="遊戲名稱"><input id="a_user" value="坎離" placeholder="帳號">
  <input id="a_pw" type="password" placeholder="設定密碼（至少 6 個字，不要跟其他網站一樣）">
- <button onclick="act(async()=>{await api('/api/setup-admin',{gameName:$('#a_game').value,username:$('#a_user').value,password:$('#a_pw').value});alert('管理員帳號建立完成，請登入');tab='login';})">建立我的管理員帳號</button></div>`;
+ <input id="a_code" type="password" placeholder="管理員建立碼（只有會長知道，不要給成員）">
+ <button onclick="act(async()=>{await api('/api/setup-admin',{gameName:$('#a_game').value,username:$('#a_user').value,password:$('#a_pw').value,setupCode:$('#a_code').value});alert('管理員帳號建立完成，請登入');tab='login';})">建立我的管理員帳號</button></div>`;
  h+='<h2>公會公告</h2>'+(S.announcements.length?S.announcements.map(a=>`<div class="card"><b>${esc(a.title)}</b><p>${esc(a.body)}</p><div class="muted">${dt(a.at)}</div>
  ${isAdmin()?`<button class="danger small" onclick="act(()=>api('/api/announcement/delete',{id:'${a.id}'}))">刪除公告</button>`:''}</div>`).join(''):'<div class="card">尚未公布公告</div>');
  if(isAdmin())h+=`<div class="card"><h3>新增公告／編輯公會資料（血盟設置）</h3>
