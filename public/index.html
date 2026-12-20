@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>火焰分寶｜公會分寶系統</title>
+<title>火焰分寶｜血盟分寶系統</title>
 <meta name="description" content="火焰分寶：開單、競標、固定金額、先入庫、轉帳、掛賣、首領追蹤，成員申請、會長審核，手機電腦都能用。目前免費使用。">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="火焰分寶">
-<meta property="og:title" content="火焰分寶｜公會分寶系統">
+<meta property="og:title" content="火焰分寶｜血盟分寶系統">
 <meta property="og:description" content="開單、競標、固定金額、先入庫、轉帳、掛賣、首領追蹤，全部一個網站搞定。成員申請、會長審核，手機電腦都能用。目前免費使用。">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="火焰分寶｜公會分寶系統">
+<meta name="twitter:title" content="火焰分寶｜血盟分寶系統">
 <meta name="twitter:description" content="開單、競標、固定金額、先入庫、轉帳、掛賣、首領追蹤，全部一個網站搞定。目前免費使用。">
 <meta name="application-name" content="火焰分寶">
 <meta name="apple-mobile-web-app-title" content="火焰分寶">
@@ -156,7 +156,7 @@ const isAdmin=()=>S.me&&S.me.role==='admin';
 const isCadre=()=>S.me&&(S.me.role==='admin'||S.me.role==='cadre');
 const canDo=k=>!!S.me&&(S.me.role==='admin'||(S.me.role==='cadre'&&(!S.cadrePerms||S.cadrePerms[k]!==false)));
 const canSee=k=>!!S.me&&(S.me.role==='admin'||(S.visibility&&S.visibility[k]==='member')||(S.visibility&&S.visibility[k]==='cadre'&&S.me.role==='cadre'));
-const VIS_NAMES={review:'審核管理',permissions:'權限管理',fund:'基金分配',guildSettings:'公會設置',members:'成員管理',memberAccounts:'成員帳戶',operationLog:'操作日誌',featurePerms:'功能權限',attendanceRecords:'出席紀錄'};
+const VIS_NAMES={review:'審核管理',permissions:'權限管理',fund:'基金分配',guildSettings:'血盟設置',members:'成員管理',memberAccounts:'成員帳戶',operationLog:'操作日誌',featurePerms:'功能權限',attendanceRecords:'出席紀錄'};
 const feat=k=>!S.features||S.features[k]!==false;
 async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const d=await r.json();if(!r.ok)throw new Error(d.error||'失敗');return d;}
 async function load(){S=await (await fetch('/api/state')).json();render();}
@@ -165,9 +165,9 @@ function nav(){
  document.body.classList.toggle('authless',!S.me);
  const item=(k,ic,n,sec)=>`<button class="${tab===k&&!sec?'on':''}" onclick="${sec?`goSec('${k}','${sec}')`:`go('${k}')`}"><span class="ic">${ic}</span>${n}</button>`;
  const head=(key,n)=>`<button class="navhead ${navOpen[key]?'':'closed'}" onclick="navOpen.${key}=!navOpen.${key};nav()"><span>${n}</span><span class="arrow">▾</span></button>`;
- const sec=(key,inner)=>head(key,{personal:'個人功能',items:'競標／物品',review:'審核管理',manage:'公會管理'}[key])+(navOpen[key]?`<div class="navitems">${inner}</div>`:'');
- let h=`<button class="drawerclose" onclick="closePanels()" aria-label="關閉選單">✕</button><div class="brandwrap"><div class="badge">${flameIcon('nav')}</div><div><div class="guildlab">公會</div><div class="brand">${esc(S.guild.name)}</div></div></div><div class="brandsub">${esc(S.guild.game)}｜會長：${esc(S.guild.leader)}</div>`;
- h+=item('home','🏛️','公會大廳');
+ const sec=(key,inner)=>head(key,{personal:'個人功能',items:'競標／物品',review:'審核管理',manage:'血盟管理'}[key])+(navOpen[key]?`<div class="navitems">${inner}</div>`:'');
+ let h=`<button class="drawerclose" onclick="closePanels()" aria-label="關閉選單">✕</button><div class="brandwrap"><div class="badge">${flameIcon('nav')}</div><div><div class="guildlab">血盟</div><div class="brand">${esc(S.guild.name)}</div></div></div><div class="brandsub">${esc(S.guild.game)}｜會長：${esc(S.guild.leader)}</div>`;
+ h+=item('home','🏛️','血盟大廳');
  if(S.me){
   let personal='';
   if(feat('transfer'))personal+=item('transfer','💸','轉帳');
@@ -184,12 +184,12 @@ function nav(){
   if(feat('drops'))items+=item('drops','🎁','掉寶追蹤');
   items+=item('bosses','👹','首領追蹤');
   h+=sec('items',items);
-  // 審核管理、公會管理：最高管理員在功能權限設定誰看得到（預設只有最高管理員）
+  // 審核管理、血盟管理：最高管理員在功能權限設定誰看得到（預設只有最高管理員）
   if(canSee('review'))h+=sec('review',item('review','✅','人員審核','sec-people')+item('review','🧾','領取審核','sec-req')+item('review','📥','入帳審核','sec-req'));
   const manageItems=
     (canSee('permissions')?item('members','🔐','權限管理'):'')
     +(canSee('fund')&&feat('fund')?item('manage','🏦','基金分配','sec-fund'):'')
-    +(canSee('guildSettings')?item('manage','🛠️','公會設置','sec-guild'):'')
+    +(canSee('guildSettings')?item('manage','🛠️','血盟設置','sec-guild'):'')
     +(canSee('members')?item('members','👥','成員管理'):'')
     +(canSee('memberAccounts')?item('ledger','👛','成員帳戶'):'')
     +(canSee('operationLog')?item('history','📜','操作日誌'):'')
@@ -202,7 +202,7 @@ function nav(){
  }
  $('#sidebar').innerHTML=h;
  $('#topinfo').innerHTML=(S.me?`<span class="capsule"><span>👤</span><span class="who">我的帳戶</span> 🪙天幣 <b>${S.me.balance['天幣']}</b><span class="dot">・</span>💎元寶 <b>${S.me.balance['元寶']}</b></span> `:`<span class="capsule"><span>👤</span><span class="who">尚未登入</span></span> `)
-  +`<span class="capsule"><span>🏰</span><span class="who">公會金庫</span> 💎元寶 <b>${S.vault['元寶']}</b><span class="dot">・</span>🪙天幣 <b>${S.vault['天幣']}</b></span>`;
+  +`<span class="capsule"><span>🏰</span><span class="who">血盟金庫</span> 💎元寶 <b>${S.vault['元寶']}</b><span class="dot">・</span>🪙天幣 <b>${S.vault['天幣']}</b></span>`;
 }
 function goSec(k,id){tab=k;closePanels();render();const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
 function go(k){if(k==='auction')k='home';if(k==='logout'){closePanels();act(async()=>{await api('/api/logout');tab='home';});return;}tab=k;closePanels();render();}
@@ -212,13 +212,13 @@ const approvedMembers=()=>S.members.filter(m=>m.status==='approved');
 
 function home(){
  const open=S.auctions.filter(a=>a.status==='open');
- let h=`<h2 style="font-size:32px">${esc(S.guild.name)} 公會大廳</h2>`;
+ let h=`<h2 style="font-size:32px">${esc(S.guild.name)} 血盟大廳</h2>`;
  if(S.expiresAt&&S.daysLeft!==null&&S.daysLeft!==undefined&&S.daysLeft<=3&&S.daysLeft>0)h+=`<div class="warnbar">⚠️ 血盟即將到期，剩 ${S.daysLeft} 天（到期日 ${dt(S.expiresAt)}），請聯絡坎離延長使用期限，到期後將無法登入。目前免費使用，正式收費時會提前公告。</div>`;
  else if(S.expiresAt)h+=`<p class="muted">血盟到期日：${dt(S.expiresAt)}（剩 ${S.daysLeft} 天）</p>`;
  h+=`<div class="card"><span class="goldtag">最新動態</span>
  ${S.announcements.length?S.announcements.map(a=>`<h3 style="margin-top:14px">📢 ${esc(a.title)}</h3><p>${esc(a.body)}</p><div class="muted">${dt(a.at)}</div>
  ${isAdmin()?`<button class="danger small" onclick="act(()=>api('/api/announcement/delete',{id:'${a.id}'}))">刪除公告</button>`:''}`).join('')
- :`<h3 style="margin-top:14px">📢 公會公告</h3><p class="muted">歡迎加入！會長可在下方發布公告。</p>`}
+ :`<h3 style="margin-top:14px">📢 血盟公告</h3><p class="muted">歡迎加入！會長可在下方發布公告。</p>`}
  <p class="muted">成員 ${approvedMembers().length} 人｜競拍中 ${open.length} 件｜待結算 ${S.auctions.filter(a=>a.status==='pending_settle').length} 件｜待繳交 ${S.auctions.filter(a=>a.delivery==='pending').length} 件｜庫存掉寶 ${S.drops.filter(d=>d.status==='inventory').length} 件</p></div>`;
  h+=`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="sectitle" style="flex:1">寶物分紅參與 <span class="muted">（共 ${S.auctions.filter(a=>a.status!=='closed').length} 件）</span></div>
  ${S.me?`${canDo('createAuction')?`<button class="alt" onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button>`:''}<button class="alt" onclick="openItems()">道具</button><button class="alt" onclick="openBosses()">首領</button>`
@@ -278,7 +278,7 @@ function auctionCard(a){
  </div>`;
 }
 function auction(){
- let h='<h2>競標大廳</h2><p class="muted">成員和幹部登入後都能出價；幹部可以開單、停止出價、結算。結算後得標者扣款，平均分紅，餘數入公會金庫，物品進入待繳交。</p>';
+ let h='<h2>競標大廳</h2><p class="muted">成員和幹部登入後都能出價；幹部可以開單、停止出價、結算。結算後得標者扣款，平均分紅，餘數入血盟金庫，物品進入待繳交。</p>';
  if(S.me)h+='<p class="row" style="max-width:720px">'+(canDo('createAuction')?'<button onclick="openModal()">開單</button><button class="alt" onclick="openQuick()">快速</button>':'')+'<button class="alt" onclick="openItems()">道具</button><button class="alt" onclick="openBosses()">首領</button></p>';
  const filters=[['open','競拍中'],['pending_settle','待結算'],['delivery','待繳交'],['inventory','目前庫存'],['closed','已結標']];
  h+='<div class="subnav">'+filters.map(([k,n])=>`<button class="${auctionFilter===k?'on':'alt'}" onclick="auctionFilter='${k}';render()">${n}</button>`).join('')+'</div>';
@@ -362,9 +362,9 @@ function members(){
 
 function ledger(){
  if(!canSee('memberAccounts')){$('#app').innerHTML='<div class="card">你沒有看成員帳戶的權限，請找最高管理員開放。</div>';return;}
- let h=`<h2>帳務</h2><div class="card">公會金庫：天幣 ${S.vault['天幣']}｜元寶 ${S.vault['元寶']}</div>`;
+ let h=`<h2>帳務</h2><div class="card">血盟金庫：天幣 ${S.vault['天幣']}｜元寶 ${S.vault['元寶']}</div>`;
  if(isAdmin())h+=`<div class="card"><h3>手動記帳（會長）</h3>
- <select id="l_member"><option value="vault">公會金庫</option>${approvedMembers().map(m=>`<option value="${m.id}">${esc(m.gameName)}</option>`).join('')}</select>
+ <select id="l_member"><option value="vault">血盟金庫</option>${approvedMembers().map(m=>`<option value="${m.id}">${esc(m.gameName)}</option>`).join('')}</select>
  <div class="row"><select id="l_cur">${curOptions()}</select>
  <input id="l_amt" type="number" placeholder="金額（負數＝扣款）"></div><input id="l_note" placeholder="備註">
  <button onclick="act(()=>api('/api/ledger/add',{memberId:$('#l_member').value,currency:$('#l_cur').value,amount:$('#l_amt').value,note:$('#l_note').value}))">記帳</button></div>`;
@@ -391,17 +391,17 @@ function review(){
 }
 
 function manage(){
- if(!['permissions','fund','guildSettings','members','memberAccounts','operationLog','featurePerms','attendanceRecords'].some(k=>canSee(k))){$('#app').innerHTML='<div class="card">你沒有看公會管理的權限，請找最高管理員開放。</div>';return;}
- let h='<h2>公會管理</h2>';
- if(canSee('guildSettings')&&!isAdmin())h+=`<div class="card" id="sec-guild"><h3>公會設置</h3><p>血盟名稱：${esc(S.guild.name)}</p><p>會長：${esc(S.guild.leader)}</p><p>遊戲：${esc(S.guild.game)}</p><p>預設匯率：1 元寶 = ${S.exchangeRate||100} 天幣</p><p class="muted">只有最高管理員可以更改。</p></div>`;
- if(isAdmin())h+=`<div class="card" id="sec-guild"><h3>新增公告／編輯公會資料</h3>
+ if(!['permissions','fund','guildSettings','members','memberAccounts','operationLog','featurePerms','attendanceRecords'].some(k=>canSee(k))){$('#app').innerHTML='<div class="card">你沒有看血盟管理的權限，請找最高管理員開放。</div>';return;}
+ let h='<h2>血盟管理</h2>';
+ if(canSee('guildSettings')&&!isAdmin())h+=`<div class="card" id="sec-guild"><h3>血盟設置</h3><p>血盟名稱：${esc(S.guild.name)}</p><p>會長：${esc(S.guild.leader)}</p><p>遊戲：${esc(S.guild.game)}</p><p>預設匯率：1 元寶 = ${S.exchangeRate||100} 天幣</p><p class="muted">只有最高管理員可以更改。</p></div>`;
+ if(isAdmin())h+=`<div class="card" id="sec-guild"><h3>新增公告／編輯血盟資料</h3>
  <input id="an_t" placeholder="公告標題"><textarea id="an_b" placeholder="公告內容"></textarea>
  <button onclick="act(()=>api('/api/announcement/save',{title:$('#an_t').value,body:$('#an_b').value}))">發布公告</button>
  <div class="row"><input id="g_name" value="${esc(S.guild.name)}"><input id="g_leader" value="${esc(S.guild.leader)}"><input id="g_game" value="${esc(S.guild.game)}"></div>
  <label style="display:block;font-weight:700;margin:10px 0 2px">預設匯率（1 元寶 = 幾天幣）</label>
  <input id="g_rate" type="number" min="0" step="any" value="${S.exchangeRate||100}">
  <p class="muted">開單只填一種價格時，用這個匯率自動換算另一種；兩種都填就用兩種價格算換算率。</p>
- <button class="alt" onclick="act(()=>api('/api/guild/save',{name:$('#g_name').value,leader:$('#g_leader').value,game:$('#g_game').value,exchangeRate:$('#g_rate').value}))">儲存公會資料</button></div>`;
+ <button class="alt" onclick="act(()=>api('/api/guild/save',{name:$('#g_name').value,leader:$('#g_leader').value,game:$('#g_game').value,exchangeRate:$('#g_rate').value}))">儲存血盟資料</button></div>`;
  if(feat('attendance')&&canSee('attendanceRecords')){
    const today=new Date().toISOString().slice(0,10);
    h+=`<div class="card" id="sec-att"><h3>出席紀錄</h3>`+(isAdmin()?`<input id="at_date" type="date" value="${today}">
@@ -480,20 +480,20 @@ const guildOptions=()=> (S.guilds||[])
 function curGuild(){const list=S.guilds||[];return list.find(g=>g.id===selGuild)||list[0]||null;}
 const INFO={
  usage:['+1 流程／競標流程','<p style="text-align:center;color:#a99f83">從打王噴寶到分紅，照這個流程走就對了。</p><div class="flow"><div class="flowstep"><div class="ic">⚔️</div><div class="no">第 1 步</div><div class="tx">集體打 BOSS</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎁</div><div class="no">第 2 步</div><div class="tx">噴寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">📋</div><div class="no">第 3 步</div><div class="tx">獲得寶物的人開單，物品繳交至會計或倉庫身上</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">➕</div><div class="no">第 4 步</div><div class="tx">參與打王的去點選「+1」</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🧾</div><div class="no">第 5 步</div><div class="tx">結單</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🎯</div><div class="no">第 6 步</div><div class="tx">進入競標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏆</div><div class="no">第 7 步</div><div class="tx">玩家標到物品</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">💰</div><div class="no">第 8 步</div><div class="tx">倉庫與得標玩家索取帳款並給寶物</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🏁</div><div class="no">第 9 步</div><div class="tx">此單結標</div></div><div class="flowarrow">➜</div><div class="flowstep"><div class="ic">🪙</div><div class="no">第 10 步</div><div class="tx">系統分配公積金與分紅</div></div></div>'],
- features:['功能說明','<p>公會大廳競標：開單、快速開單、道具與首領管理、競標／固定金額、待結算與待繳交追蹤。</p><p>個人功能：轉帳、申請領取分紅、申請入帳、個人掛賣、個人帳戶、道具走勢、出席率。</p><p>管理功能：人員／領取／入帳審核、成員與權限管理、基金分配、物品定價、掉寶與首領追蹤、操作日誌。</p>'],
+ features:['功能說明','<p>血盟大廳競標：開單、快速開單、道具與首領管理、競標／固定金額、待結算與待繳交追蹤。</p><p>個人功能：轉帳、申請領取分紅、申請入帳、個人掛賣、個人帳戶、道具走勢、出席率。</p><p>管理功能：人員／領取／入帳審核、成員與權限管理、基金分配、物品定價、掉寶與首領追蹤、操作日誌。</p>'],
  contact:['聯絡我們','<p>使用上有問題，請先找自己血盟的會長協助。</p><p>忘記密碼也請找會長在「成員管理」幫你重設。</p>'],
  pricing:['收費方式','<p>目前免費使用，正式收費時會提前公告。</p><p>建立血盟後使用期限先設定 7 天，到期前請聯絡坎離延長。到期未延長的血盟會自動停用、無法登入，但資料會保留；延長啟用後馬上恢復。到期前 3 天，血盟大廳會跳提醒。</p>'],
- terms:['服務條款','<p>本系統提供公會帳務記錄與分寶管理，帳號請妥善保管，不要與他人共用密碼。</p><p>使用者填寫的帳務資料由各血盟自行負責確認；請勿輸入與公會帳務無關的敏感個人資料。</p><p>若有濫用、冒用他人帳號或干擾系統運作的行為，管理者可停用相關帳號。</p>'],
- privacy:['隱私權政策','<p>帳號與帳務資料只用於公會帳務管理，不會出售或提供給無關的第三方。</p><p>密碼僅用於登入驗證，請勿使用與遊戲或其他網站相同的密碼。</p><p>如需查詢、更正或刪除你的資料，請聯絡自己血盟的會長處理。</p>'],
+ terms:['服務條款','<p>本系統提供血盟帳務記錄與分寶管理，帳號請妥善保管，不要與他人共用密碼。</p><p>使用者填寫的帳務資料由各血盟自行負責確認；請勿輸入與血盟帳務無關的敏感個人資料。</p><p>若有濫用、冒用他人帳號或干擾系統運作的行為，管理者可停用相關帳號。</p>'],
+ privacy:['隱私權政策','<p>帳號與帳務資料只用於血盟帳務管理，不會出售或提供給無關的第三方。</p><p>密碼僅用於登入驗證，請勿使用與遊戲或其他網站相同的密碼。</p><p>如需查詢、更正或刪除你的資料，請聯絡自己血盟的會長處理。</p>'],
  refund:['退款政策','<p>目前免費使用，沒有收費，不涉及退款。</p><p>正式收費時會提前公告，屆時退款方式會一併說明。</p>']
 };
 function openInfo(k){const d=INFO[k];if(!d)return;$('#modalBox').innerHTML=`<button class="xbtn" onclick="closeModal()">✕</button><h2>${d[0]}</h2><div class="infotext">${d[1]}</div><div class="modalfoot"><button class="cancel" onclick="closeModal()">關閉</button></div>`;$('#modalOverlay').classList.add('open');}
 function authShell(inner){
  const foot=[['usage','核心用法'],['features','功能說明'],['contact','聯絡我們'],['pricing','收費方式'],['terms','服務條款'],['privacy','隱私權政策'],['refund','退款政策']]
   .map(x=>`<button onclick="openInfo('${x[0]}')">${x[1]}</button>`).join('<span class="sep">｜</span>');
- return `<div class="authlayout"><div class="authbrand">${flameIcon('brand','flamebig')}<div><h1>Flame Core</h1><p>線上遊戲公會帳務管理系統</p></div></div>
+ return `<div class="authlayout"><div class="authbrand">${flameIcon('brand','flamebig')}<div><h1>Flame Core</h1><p>線上遊戲血盟帳務管理系統</p></div></div>
  <div class="loginwrap"><div class="authcard"><div class="authgem">${flameIcon('card')}</div>
- <div class="authtitle">Flame Core</div><div class="authsub">公會分寶系統</div>${inner}</div></div></div>
+ <div class="authtitle">Flame Core</div><div class="authsub">血盟分寶系統</div>${inner}</div></div></div>
  <div class="authfoot">${foot}</div>`;
 }
 function login(){
@@ -673,9 +673,9 @@ function modalPriceHint(){
  const gr=Number(S.exchangeRate)>0?Number(S.exchangeRate):100;
  let txt='';
  if(t>0&&y>0)txt='換算率：1 元寶 = '+fmtN(t/y)+' 天幣（成員可用天幣或元寶競標，系統自動換算比大小）';
- else if(t>0)txt='只填天幣：用公會匯率自動換算，約 '+fmtN(t/gr)+' 元寶';
- else if(y>0)txt='只填元寶：用公會匯率自動換算，約 '+fmtN(y*gr)+' 天幣';
- else txt='公會預設匯率：1 元寶 = '+fmtN(gr)+' 天幣';
+ else if(t>0)txt='只填天幣：用血盟匯率自動換算，約 '+fmtN(t/gr)+' 元寶';
+ else if(y>0)txt='只填元寶：用血盟匯率自動換算，約 '+fmtN(y*gr)+' 天幣';
+ else txt='血盟預設匯率：1 元寶 = '+fmtN(gr)+' 天幣';
  $('#m_ratehint').textContent=txt;
 }
 function modalItemPick(name){
