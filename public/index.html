@@ -1168,7 +1168,7 @@ function openInstall(){
 }
 function authShell(inner){
  const foot=[['overview','火焰商品總覽'],['usage','核心用法'],['features','功能說明'],['contact','聯絡我們'],['pricing','收費方式'],['terms','服務條款'],['privacy','隱私權政策'],['refund','退款政策'],['install','安裝APP']]
-  .map(x=>x[0]==='overview'?`<a href="https://muse.ai/s/huo-yan-shang-pin-zong-lan-xnxs6xv9mmxiglh/JfKF-phX-RzBfziJykeAtphNrD66vCJe_Oj9DSVcElg" target="_blank" rel="noopener" style="color:#f59e0b;text-decoration:none;font-weight:700">${x[1]}</a>`:`<button onclick="openInfo('${x[0]}')">${x[1]}</button>`).join('<span class="sep">｜</span>');
+  .map(x=>x[0]==='overview'?`<a href="https://ultul99999-ctrl.github.io/flame-overview/" target="_blank" rel="noopener" style="color:#f59e0b;text-decoration:none;font-weight:700">${x[1]}</a>`:`<button onclick="openInfo('${x[0]}')">${x[1]}</button>`).join('<span class="sep">｜</span>');
  return `<div class="authlayout"><div class="authbrand">${flameIcon('brand','flamebig')}<div><h1>Flame Core</h1><p>線上遊戲血盟帳務管理系統</p></div></div>
  <div class="loginwrap"><div class="authcard"><div class="authgem">${flameIcon('card')}</div>
  <div class="authtitle">Flame Core</div><div class="authsub">血盟分寶系統</div>${inner}</div></div></div>
