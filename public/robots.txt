@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://guild-website-onc0.onrender.com/sitemap.xml
