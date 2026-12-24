@@ -86,7 +86,7 @@ function activatedLetter(guildName, username, isLeader) {
     + '也可以在網站首頁最下面點「安裝APP」看說明。\n\n'
     + '【提醒】\n'
     + '・第一次打開或太久沒開，網站喚醒約需等 50 秒，請耐心等頁面載入。\n'
-    + '・目前免費使用，正式收費時會提前公告。\n'
+    + '・前 7 天免費試用，試用後月付 NT$999、季付 NT$2,699、年付 NT$9,999。\n'
     + '・帳號密碼請自己記好，不要跟遊戲密碼相同，也不要告訴任何人。\n'
     + '・有問題加官方 LINE @036wntvk 詢問。\n';
 }
@@ -571,7 +571,7 @@ const isCadre = u => u && (u.role === 'admin' || u.role === 'cadre');
 const cadreCan = (u, key) => !!u && (u.role === 'admin' || (u.role === 'cadre' && (!db.cadrePerms || db.cadrePerms[key] !== false)));
 // 看得到不等於可以改：更改一律只有最高管理員
 const canSee = (u, key) => !!u && (u.role === 'admin' || (db.visibility && db.visibility[key] === 'member') || (db.visibility && db.visibility[key] === 'cadre' && u.role === 'cadre'));
-const EXPIRED_MSG = '此血盟已到期停用，到期前請聯絡火焰分寶官方（官方 LINE @036wntvk）延長使用期限。目前免費使用，正式收費時會提前公告。';
+const EXPIRED_MSG = '此血盟已到期停用，到期前請聯絡火焰分寶官方（官方 LINE @036wntvk）延長使用期限。前 7 天免費試用，試用後月付 NT$999、季付 NT$2,699、年付 NT$9,999。';
 const guildExpired = g => !!g && (!!g.suspended || (!!g.expiresAt && Date.parse(g.expiresAt) <= Date.now()));
 const guildDaysLeft = g => (!g || !g.expiresAt) ? null : Math.ceil((Date.parse(g.expiresAt) - Date.now()) / 864e5);
 const guildStatus = g => g.pendingActivation ? '待開通' : guildExpired(g) ? '已停用' : !g.expiresAt ? '永不到期' : (guildDaysLeft(g) !== null && guildDaysLeft(g) <= 3 ? '即將到期' : '正常');
@@ -743,7 +743,7 @@ async function load(){
  let d;try{d=await api('/state');}catch(e){loginPage('');return;}
  const list=d.guilds||[];
  let h='<div class="row" style="justify-content:space-between"><h1>🔥 總管理後台</h1><button class="alt" onclick="doLogout()">登出</button></div>';
- h+='<p class="muted">共 '+list.length+' 個血盟。目前免費使用；到期沒延長會自動停用，資料保留，啟用後馬上恢復。刪除血盟無法復原。</p>';
+ h+='<p class="muted">共 '+list.length+' 個血盟。前 7 天免費試用，試用後月付 NT$999、季付 NT$2,699、年付 NT$9,999；到期沒延長會自動停用，資料保留，啟用後馬上恢復。刪除血盟無法復原。</p>';
  const v=d.visits||{};const fmt=n=>Number(n||0).toLocaleString('zh-TW');
  h+='<div class="visits"><h2>👁 瀏覽人次</h2><div class="muted">總造訪人次</div><div class="big">'+fmt(v.total)+'</div>'
   +'<div class="nums"><span>今天 <b>'+fmt(v.today)+'</b></span><span>昨天 <b>'+fmt(v.yesterday)+'</b></span><span>近 7 天 <b>'+fmt(v.last7Days)+'</b></span></div>'
@@ -961,8 +961,8 @@ const server = http.createServer(async (req, res) => {
       log(`血盟「${name}」送出建立申請，會長 ${gameName}，待總管理開通。`, gameName);
       save();
       notifyRegistration(`【火焰分寶】有人申請建立血盟「${name}」，等你開通`, [`有人申請建立新的血盟，正在等你開通。`, `血盟：${name}`, `會長遊戲名稱：${gameName}`, `帳號：${b.username}`, `註冊信箱：${email}`, `到總管理後台按該血盟的「開通血盟」，系統會自動寄開通信給會長。`]);
-      await sendBuyerEmail(email, '【火焰分寶】已收到您的建立血盟申請，等開通', `您好，您的「火焰分寶」建立血盟申請已收到。\n\n血盟：${name}\n會長帳號：${b.username}\n\n目前帳號還不能登入，要等總管理開通血盟。開通後我們會再寄一封通知信到這個信箱，收到後到 https://guild-website-onc0.onrender.com 選您的血盟、用申請的帳號密碼登入，您就是會長／最高管理員。\n\n目前免費使用，正式收費時會提前公告。\n有問題請加官方 LINE：@036wntvk（https://line.me/R/ti/p/@036wntvk）`);
-      return send(res, 200, { ok: true, guildId: g.id, message: `血盟「${name}」申請已送出。已寄一封申請收到信到你的信箱 ${email}；總管理開通後還會再寄開通信，收到後選你的血盟、用帳號密碼登入，你就是會長／最高管理員。目前免費使用，正式收費時會提前公告。` });
+      await sendBuyerEmail(email, '【火焰分寶】已收到您的建立血盟申請，等開通', `您好，您的「火焰分寶」建立血盟申請已收到。\n\n血盟：${name}\n會長帳號：${b.username}\n\n目前帳號還不能登入，要等總管理開通血盟。開通後我們會再寄一封通知信到這個信箱，收到後到 https://guild-website-onc0.onrender.com 選您的血盟、用申請的帳號密碼登入，您就是會長／最高管理員。\n\n前 7 天免費試用，試用後月付 NT$999、季付 NT$2,699、年付 NT$9,999。\n有問題請加官方 LINE：@036wntvk（https://line.me/R/ti/p/@036wntvk）`);
+      return send(res, 200, { ok: true, guildId: g.id, message: `血盟「${name}」申請已送出。已寄一封申請收到信到你的信箱 ${email}；總管理開通後還會再寄開通信，收到後選你的血盟、用帳號密碼登入，你就是會長／最高管理員。前 7 天免費試用，試用後月付 NT$999、季付 NT$2,699、年付 NT$9,999。` });
     }
     if (p === '/api/forgot-password') {
       const g = b.guildId ? guildById(b.guildId) : mainGuild();
