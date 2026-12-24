@@ -1033,8 +1033,8 @@ function manage(){
   if(isAdmin())h+=card('💬 Discord 通知','開單、結標、成員異動時自動推送到 Discord 頻道',
    `<label style="font-weight:700">Webhook URL</label><input id="gs_discord" value="${esc(st.discordWebhook||'')}" placeholder="https://discord.com/api/webhooks/...">
     <p class="muted">在 Discord 頻道設定 → 整合 → Webhook 建立後貼上。</p>
-    <div class="row"><button class="alt" style="flex:1;height:56px;padding:0" onclick="act(async()=>{await api('/api/guild/save',{settings:{discordWebhook:$('#gs_discord').value}});await api('/api/guild/discord-test',{});showNotice('測試發送成功，去 Discord 頻道看看');})">✈️ 測試發送</button>
-    <button class="goldbtn" style="flex:1;height:56px;padding:0" onclick="actN(()=>api('/api/guild/save',{settings:{discordWebhook:$('#gs_discord').value}}),'Discord 設定儲存成功')">💾 儲存 Discord 設定</button></div>`);
+    <div class="row" style="align-items:stretch"><button class="alt" style="flex:1 1 0;height:56px;min-height:56px;padding:0;margin:0;font-size:16px;line-height:1;border-radius:12px;align-self:stretch" onclick="act(async()=>{await api('/api/guild/save',{settings:{discordWebhook:$('#gs_discord').value}});await api('/api/guild/discord-test',{});showNotice('測試發送成功，去 Discord 頻道看看');})">✈️ 測試發送</button>
+    <button class="goldbtn" style="flex:1 1 0;width:auto;height:56px;min-height:56px;padding:0;margin:0;font-size:16px;line-height:1;border-radius:12px;align-self:stretch" onclick="actN(()=>api('/api/guild/save',{settings:{discordWebhook:$('#gs_discord').value}}),'Discord 設定儲存成功')">💾 儲存 Discord 設定</button></div>`);
   if(isAdmin())h+=`<div style="background:#1a1014;border:1.5px solid #7a2e2e;border-radius:16px;padding:22px;margin-bottom:16px">
    <b style="color:#ff9b9b;font-size:17px">⚠️ 危險區 — 血盟歸零</b>
    <p class="muted" style="margin:6px 0 14px">將血盟恢復到「剛建立」狀態，僅保留血盟本身</p>
