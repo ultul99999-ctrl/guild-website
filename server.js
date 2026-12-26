@@ -525,7 +525,7 @@ function advanceAuctions(g) {
         log(`「${a.item}」競拍時間結束但無人出價，重新競拍（${bidMin} 分鐘）。`, '系統');
       } else {
         a.phase = 'ended'; a.status = 'pending_settle'; changed = true;
-        discordNotify(`🔥 競拍結束：「${a.item}」等待結算`); log(`「${a.item}」競拍時間結束，等待結算。`, '系統');
+        log(`「${a.item}」競拍時間結束，等待結算。`, '系統');
       }
     }
   }
