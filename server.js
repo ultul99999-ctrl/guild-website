@@ -558,6 +558,7 @@ function currentSession(req) {
   return u && u.status === 'approved' ? { guild: g, user: u } : null;
 }
 function makeSession(res, guild, user, extra) {
+  dropSessions(guild.id,user.id);
   const token = crypto.randomBytes(32).toString('hex');
   root.sessions[crypto.createHash('sha256').update(token).digest('hex')] = { userId: user.id, guildId: guild.id, expires: Date.now() + 30 * 864e5 };
   save();
