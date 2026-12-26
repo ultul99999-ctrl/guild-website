@@ -465,7 +465,7 @@ function settle(a, opts) {
   const batch = !!(opts && opts.batch);
   if (a.status !== 'open' && a.status !== 'pending_settle') return;
   a.status = 'closed'; a.settledAt = now();
-  if (!a.highestBidderId) { a.delivery = 'none'; log(`競標「${a.item}」無人出價，流標。`); return; }
+  if (!a.highestBidderId) { a.delivery = 'none'; discordNotify(`🔥 結單：「${a.item}」無人出價，流標。`); log(`競標「${a.item}」無人出價，流標。`); return; }
   a.winnerId = a.highestBidderId; a.delivery = 'pending';
   const winBid = a.bids.filter(x => x.userId === a.winnerId).reduce((m, x) => (!m || (x.amountBase || 0) > (m.amountBase || 0)) ? x : m, null);
   const price = a.winnerAmount !== undefined && a.winnerAmount !== null ? a.winnerAmount : (winBid ? winBid.amount : a.currentPrice);
@@ -495,7 +495,7 @@ function settle(a, opts) {
   targets.forEach(uid => { paid += share; adjust(uid, cur, share); addLedger(uid, cur, share, '分紅入帳', a.item); });
   const remainder = distributable - paid;
   if (remainder) { adjust('vault', cur, remainder); addLedger('vault', cur, remainder, '分紅餘數', a.item); }
-  log(`結算成功 - ${nameOf(a.winnerId)} 支付 ${price} ${cur}，已分配給參與者${fundCut > 0 ? `（血盟金庫抽成 ${fundRate}%：${fundCut} ${cur} 入庫）` : ''}${batch && shortfall ? `（批次結帳錢包扣 ${deducted} ${cur}、不足 ${shortfall} ${cur} 直接分配）` : ''}`);
+  discordNotify(`🔥 結單：「${a.item}」\n得標者：${nameOf(a.winnerId)}\n成交：${price} ${cur}`); log(`結算成功 - ${nameOf(a.winnerId)} 支付 ${price} ${cur}，已分配給參與者${fundCut > 0 ? `（血盟金庫抽成 ${fundRate}%：${fundCut} ${cur} 入庫）` : ''}${batch && shortfall ? `（批次結帳錢包扣 ${deducted} ${cur}、不足 ${shortfall} ${cur} 直接分配）` : ''}`);
   return { price, currency: cur, deducted, shortfall, fundRate, fundCut, distributable };
 }
 // 狀態推進：參與結束→競拍（先入庫單→目前庫存）；競拍結束有人出價→待結算，無人出價→重跑競拍時間。
@@ -514,7 +514,7 @@ function advanceAuctions(g) {
       a.phase = 'bid';
       a.bidEndsAt = new Date(Date.parse(a.joinEndsAt) + bidMin * 60000).toISOString();
       a.endsAt = a.bidEndsAt; changed = true;
-      log(`「${a.item}」參與時間結束，進入競拍（${bidMin} 分鐘）。`, '系統');
+      discordNotify(`🔥 正在競拍：「${a.item}」\n競拍時間 ${bidMin} 分鐘，快進火焰分寶出價`); log(`「${a.item}」參與時間結束，進入競拍（${bidMin} 分鐘）。`, '系統');
     }
     if (a.status === 'open' && a.phase === 'bid' && a.bidEndsAt && Date.parse(a.bidEndsAt) <= Date.now()) {
       const hasBid = (a.bids && a.bids.length) || a.highestBidderId || a.winnerId;
@@ -525,7 +525,7 @@ function advanceAuctions(g) {
         log(`「${a.item}」競拍時間結束但無人出價，重新競拍（${bidMin} 分鐘）。`, '系統');
       } else {
         a.phase = 'ended'; a.status = 'pending_settle'; changed = true;
-        log(`「${a.item}」競拍時間結束，等待結算。`, '系統');
+        discordNotify(`🔥 競拍結束：「${a.item}」等待結算`); log(`「${a.item}」競拍時間結束，等待結算。`, '系統');
       }
     }
   }
