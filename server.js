@@ -495,7 +495,7 @@ function settle(a, opts) {
   targets.forEach(uid => { paid += share; adjust(uid, cur, share); addLedger(uid, cur, share, '分紅入帳', a.item); });
   const remainder = distributable - paid;
   if (remainder) { adjust('vault', cur, remainder); addLedger('vault', cur, remainder, '分紅餘數', a.item); }
-  discordNotify(`🔥 結單：「${a.item}」\n得標者：${nameOf(a.winnerId)}\n成交：${price} ${cur}`); log(`結算成功 - ${nameOf(a.winnerId)} 支付 ${price} ${cur}，已分配給參與者${fundCut > 0 ? `（血盟金庫抽成 ${fundRate}%：${fundCut} ${cur} 入庫）` : ''}${batch && shortfall ? `（批次結帳錢包扣 ${deducted} ${cur}、不足 ${shortfall} ${cur} 直接分配）` : ''}`);
+  discordNotify(`🔥 結單：「${a.item}」\n得標者：${nameOf(a.winnerId)}\n成交：${price} ${cur}`); log(`結單：${nameOf(a.winnerId)} 得標「${a.item}」金額 ${price} ${cur}`);
   return { price, currency: cur, deducted, shortfall, fundRate, fundCut, distributable };
 }
 // 狀態推進：參與結束→競拍（先入庫單→目前庫存）；競拍結束有人出價→待結算，無人出價→重跑競拍時間。
