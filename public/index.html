@@ -425,11 +425,11 @@ function home(){
  let h=`<h2 style="font-size:32px">${esc(S.guild.name)} 血盟大廳</h2>`;
  if(S.expiresAt&&S.daysLeft!==null&&S.daysLeft!==undefined&&S.daysLeft<=3&&S.daysLeft>0)h+=`<div class="warnbar">⚠️ 血盟即將到期，剩 ${S.daysLeft} 天（到期日 ${dt(S.expiresAt)}），到期前請聯絡火焰分寶官方（官方 LINE @036wntvk）延長使用期限，到期後將無法登入。前 7 天免費試用，試用後月付 NT$999、季付 NT$2,699、年付 NT$9,999。</div>`;
  else if(S.expiresAt)h+=`<p class="muted">血盟到期日：${dt(S.expiresAt)}（剩 ${S.daysLeft} 天）</p>`;
- h+=`<div class="marquee"><span class="goldtag">最新動態</span><div class="mqwrap"><span class="mqtext" style="animation-delay:-${(Date.now()/1000)%150}s">${(S.history||[]).filter(x=>/結算成功|流標/.test(x.text)).slice(0,10).map((x,i)=>(i+1)+'. '+esc(x.text)+'，時間：'+esc(dt(x.at))).join('　　')||'尚無動態'}</span></div></div>`;
+ h+=`<div class="marquee"><span class="goldtag">最新動態</span><div class="mqwrap"><span class="mqtext" style="animation-delay:-${(Date.now()/1000)%150}s">${(S.history||[]).filter(x=>/結單：|流標/.test(x.text)).slice(0,10).map((x,i)=>(i+1)+'. '+esc(x.text)+'，時間：'+esc(dt(x.at))).join('　　')||'尚無動態'}</span></div></div>`;
  h+=`<div class="card">
- ${S.announcements.length?S.announcements.map(a=>`<h3 style="margin-top:14px">📢 ${esc(a.title)}</h3><p>${esc(a.body)}</p><div class="muted">${dt(a.at)}</div>
+ ${S.announcements.length?S.announcements.map(a=>`<h3 style="margin-top:0">📢 ${esc(a.title)}</h3><p>${esc(a.body)}</p><div class="muted">${dt(a.at)}</div>
  ${isAdmin()?`<button class="danger small" onclick="act(()=>api('/api/announcement/delete',{id:'${a.id}'}))">刪除公告</button>`:''}`).join('')
- :`<h3 style="margin-top:14px">📢 血盟公告</h3><p>${ann?esc(ann):'歡迎加入！會長可在血盟設置修改公告。'}</p>`}
+ :`<h3 style="margin-top:0">📢 血盟公告</h3><p>${ann?esc(ann):'歡迎加入！會長可在血盟設置修改公告。'}</p>`}
  <p class="muted">成員 ${approvedMembers().length} 人｜競拍中 ${open.length} 件｜待結算 ${S.auctions.filter(a=>a.status==='pending_settle').length} 件｜待繳交 ${S.auctions.filter(a=>a.location!=='warehouse'&&a.status!=='closed'&&a.status!=='inventory').length} 件｜庫存掉寶 ${S.drops.filter(d=>d.status==='inventory').length} 件</p></div>`;
  const joinList=S.auctions.filter(a=>a.status==='open'&&a.phase==='join');
  const bidList=S.auctions.filter(a=>a.status==='open'&&a.phase!=='join');
