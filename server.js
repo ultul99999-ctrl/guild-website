@@ -445,7 +445,7 @@ function checkPw(user, pw) {
   return h.length === s.length && crypto.timingSafeEqual(h, s);
 }
 function log(text, actor) { db.history.unshift({ id: id(), at: now(), text, actor: actor || '' }); db.history = db.history.slice(0, 1000); }
-function discordNotify(content) { try { const url = db && db.settings && db.settings.discordWebhook; if (!url || !/^https:\/\/discord(app)?\.com\/api\/webhooks\//.test(url)) return; fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: String(content).slice(0, 1900) }) }).catch(() => {}); } catch (e) {} }
+function discordNotify(content) { try { const url = db && db.settings && db.settings.discordWebhook; if (!url || !/^https:\/\/discord(app)?\.com\/api\/webhooks\//.test(url)) return; const lines=String(content).split('\n'); const title=lines.shift()||'火焰分寶通知'; const desc=lines.join('\n'); fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ embeds:[{title:title.slice(0,250),description:desc.slice(0,4000),color:0x2ea6ff,url:'https://guild-website-onc0.onrender.com/'}] }) }).catch(() => {}); } catch (e) {} }
 function userById(uid) { return db.users.find(u => u.id === uid); }
 function nameOf(uid) { const u = userById(uid); return u ? u.gameName : (uid === 'vault' ? '血盟金庫' : '未知成員'); }
 function addLedger(memberId, currency, amount, type, note) {
