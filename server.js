@@ -445,6 +445,7 @@ function checkPw(user, pw) {
   return h.length === s.length && crypto.timingSafeEqual(h, s);
 }
 function log(text, actor) { db.history.unshift({ id: id(), at: now(), text, actor: actor || '' }); db.history = db.history.slice(0, 1000); }
+function discordNotify(content) { try { const url = db && db.settings && db.settings.discordWebhook; if (!url || !/^https:\/\/discord(app)?\.com\/api\/webhooks\//.test(url)) return; fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: String(content).slice(0, 1900) }) }).catch(() => {}); } catch (e) {} }
 function userById(uid) { return db.users.find(u => u.id === uid); }
 function nameOf(uid) { const u = userById(uid); return u ? u.gameName : (uid === 'vault' ? '血盟金庫' : '未知成員'); }
 function addLedger(memberId, currency, amount, type, note) {
@@ -1249,7 +1250,7 @@ const server = http.createServer(async (req, res) => {
         db.auctions.unshift(na);
         db.orderTemplates.unshift({ id: id(), userId: me.id, ...fields, dividendIds: [me.id], timing: stock ? 'stock' : 'now', createdAt: now() });
         db.orderTemplates = db.orderTemplates.slice(0, 200);
-        log(`${me.gameName} 開單「${fields.item}」${stock ? '（先入庫，參與結束後入庫待競標）' : ''}，${mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPriceTian} 天幣／${fields.startPriceYuan} 元寶（1 元寶 = ${round2(fields.rate)} 天幣）。`, me.gameName);
+        discordNotify(`🔥 新開單：「${fields.item}」\n開單者：${me.gameName}\n${mode === 'fixed' ? '固定金額' : '起標'}：${fields.startPriceTian} 天幣／${fields.startPriceYuan} 元寶\n快進火焰分寶參與／出價`); log(`${me.gameName} 開單「${fields.item}」${stock ? '（先入庫，參與結束後入庫待競標）' : ''}，${mode === 'fixed' ? '固定金額' : '起標'} ${fields.startPriceTian} 天幣／${fields.startPriceYuan} 元寶（1 元寶 = ${round2(fields.rate)} 天幣）。`, me.gameName);
       }
       save(); return send(res, 200, { ok: true });
     }
@@ -1359,7 +1360,7 @@ const server = http.createServer(async (req, res) => {
       normalizeAuctionPrices(na, db.exchangeRate);
       setCurrent(na, na.startPriceTian, '天幣', na.startPriceTian);
       db.auctions.unshift(na);
-      log(`${me.gameName} 快速開單「${fields.item}」，${fields.mode === 'fixed' ? '固定金額' : '起標'} ${na.startPriceTian} 天幣／${na.startPriceYuan} 元寶。`, me.gameName);
+      discordNotify(`🔥 新開單：「${fields.item}」\n開單者：${me.gameName}\n${fields.mode === 'fixed' ? '固定金額' : '起標'}：${na.startPriceTian} 天幣／${na.startPriceYuan} 元寶\n快進火焰分寶參與／出價`); log(`${me.gameName} 快速開單「${fields.item}」，${fields.mode === 'fixed' ? '固定金額' : '起標'} ${na.startPriceTian} 天幣／${na.startPriceYuan} 元寶。`, me.gameName);
       save(); return send(res, 200, { ok: true, stock });
     }
     // 從庫存開標
@@ -1372,7 +1373,7 @@ const server = http.createServer(async (req, res) => {
       if (!a.createdBy) a.createdBy = me.id;
       ensureCreatorParticipant(a);
       normalizeAuctionPrices(a, db.exchangeRate); if (!a.bids.length) setCurrent(a, a.startPriceTian, '天幣', a.startPriceTian);
-      log(`${me.gameName} 開始競標庫存「${a.item}」。`, me.gameName); save();
+      discordNotify(`🔥 開始競標：「${a.item}」\n起標：${a.startPriceTian} 天幣／${a.startPriceYuan} 元寶\n快進火焰分寶出價`); log(`${me.gameName} 開始競標庫存「${a.item}」。`, me.gameName); save();
       return send(res, 200, { ok: true });
     }
     // 停止出價，進入待結算
